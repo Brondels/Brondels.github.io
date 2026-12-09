@@ -51,8 +51,8 @@ async function ensure(cards,metadata,onProgress,onLoaded){
  if(!todo.length){onProgress&&onProgress('Характеристики карт загружены');return;}
  task=(async()=>{
   let done=0,fail=0,rateLimited=false; const total=todo.length;
-  for(let i=0;i<todo.length;i+=10){
-   const batch=todo.slice(i,i+10);
+  for(let i=0;i<todo.length;i+=75){
+   const batch=todo.slice(i,i+75);
    onProgress&&onProgress('Загрузка цветов, типов и мана-стоимости: '+done+' / '+total);
    const ids=batch.map(c=>({set:String(c.s).toLowerCase(),collector_number:String(c.c)}));
    try{
@@ -76,7 +76,7 @@ async function ensure(cards,metadata,onProgress,onLoaded){
     onLoaded&&onLoaded();
    }catch(e){fail+=batch.length;onProgress&&onProgress('Не удалось получить часть данных: '+e.message);}
    done+=batch.length;
-   await new Promise(r=>setTimeout(r,1500));
+   await new Promise(r=>setTimeout(r,1200));
   }
   onProgress&&onProgress(rateLimited?'Scryfall ограничил запросы (429). Сохранены уже полученные характеристики.':fail?'Характеристики загружены частично: '+(total-fail)+' / '+total:'Характеристики карт загружены');
  })().finally(()=>{task=null;});
