@@ -249,7 +249,7 @@ dialog{overscroll-behavior:contain}
 /* Fill the mobile filter grid: sorting and edition share the first row,
    while card color occupies the full second row instead of leaving a gap. */
 @media(max-width:900px){
- .filters-panel>.controls>#color{grid-column:1/-1}
+ .filters-panel>.controls>#editionControl{grid-column:1/-1}
 }
 </style>
 </head>
@@ -276,6 +276,7 @@ dialog{overscroll-behavior:contain}
 <div class="controls">
 <select id="sort" aria-label="Сортировка"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option></select>
 
+<select id="color" aria-label="Цвет карты"><option value="all">Все цвета</option><option value="W">⚪ Белый</option><option value="U">🔵 Синий</option><option value="B">⚫ Чёрный</option><option value="R">🔴 Красный</option><option value="G">🟢 Зелёный</option><option value="M">Многоцветные</option><option value="C">Бесцветные</option></select>
 <div id="editionControl" class="edition-control">
 <button id="editionToggle" class="edition-trigger" type="button" aria-haspopup="true" aria-controls="editionPanel" aria-expanded="false"><span id="editionToggleLabel">Все издания</span><span aria-hidden="true">⌄</span></button>
 <select id="set" class="edition-source" aria-label="Издание" hidden><option value="all">Все издания</option></select>
@@ -285,7 +286,6 @@ dialog{overscroll-behavior:contain}
 <div id="editionOptions" class="edition-options" role="group" aria-label="Доступные сеты"></div>
 </div>
 </div>
-<select id="color" aria-label="Цвет карты"><option value="all">Все цвета</option><option value="W">⚪ Белый</option><option value="U">🔵 Синий</option><option value="B">⚫ Чёрный</option><option value="R">🔴 Красный</option><option value="G">🟢 Зелёный</option><option value="M">Многоцветные</option><option value="C">Бесцветные</option></select>
 <div class="advanced-inner" id="advancedContent">
 <select id="identity" aria-label="Цветовая идентичность для Commander"><option value="all">Любая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select>
 <select id="type" aria-label="Тип карты"><option value="all">Все типы</option><option value="Creature">Существа</option><option value="Land">Земли</option><option value="Instant">Мгновенное заклинание</option><option value="Sorcery">Волшебство</option><option value="Artifact">Артефакты</option><option value="Enchantment">Чары</option><option value="Planeswalker">Плейнсволкеры</option><option value="Battle">Битвы</option></select>
