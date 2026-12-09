@@ -29,8 +29,9 @@ function missingArt(){
 function options(c,kind,back){
  const direct=exactUrl(c,kind,back);
  const alternate=namedUrl(c,kind,back);
- const exact=[{url:direct,kind:'direct'},{url:proxyUrl(direct),kind:'proxy'}];
- if(directFailures>=2)exact.reverse();
+ const exact=directFailures>=2
+  ? [{url:proxyUrl(direct),kind:'proxy'}]
+  : [{url:direct,kind:'direct'},{url:proxyUrl(direct),kind:'proxy'}];
  return [...exact,{url:proxyUrl(alternate),kind:'named-proxy'}];
 }
 function release(job){
@@ -57,6 +58,9 @@ function schedule(){
 function attempt(job){
  if(job.cancelled){release(job);return;}
  const img=job.img,choice=job.candidates[job.index];
+ const token=++job.tryToken;
+ const timeout=()=>{if(loaded.get(img)===job&&!job.released&&!job.cancelled&&job.tryToken===token&&img.onerror)img.onerror();};
+ setTimeout(timeout,11000);
  img.dataset.fallback=job.index?'true':'false';
  img.title=job.label+(job.index?' — резервный источник':'');
  img.onerror=()=>{
@@ -95,7 +99,7 @@ function set(img,c,version='normal',back=false){
  img.alt=label;img.title=label;
  img.onerror=null;img.onload=null;
  img.removeAttribute('src');
- const job={img,label,candidates:options(c,version,back),index:0,cancelled:false,started:false,released:false};
+ const job={img,label,candidates:options(c,version,back),index:0,tryToken:0,cancelled:false,started:false,released:false};
  loaded.set(img,job);
  if(typeof IntersectionObserver==='undefined'){enqueue(job);return;}
  if(!watcher)watcher=new IntersectionObserver(entries=>{
