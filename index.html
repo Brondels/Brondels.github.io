@@ -245,6 +245,12 @@ dialog{overscroll-behavior:contain}
 }
 .filters-panel>.panel-top>.reset-filters:hover{border-color:#d6b77a;color:#f5dcad;background:#302d2a}
 @media(max-width:380px){.filters-panel>.panel-top>.reset-filters{font-size:11px;padding:7px 9px}}
+
+/* Fill the mobile filter grid: sorting and edition share the first row,
+   while card color occupies the full second row instead of leaving a gap. */
+@media(max-width:900px){
+ .filters-panel>.controls>#color{grid-column:1/-1}
+}
 </style>
 </head>
 <body class="mode-catalog">
