@@ -268,7 +268,7 @@ dialog{overscroll-behavior:contain}
 </div>
 <div class="dialog-inner"><div class="versions" id="versions"></div></div>
 </dialog>
-<script src="config.js"></script><script src="card-filters.js"></script><script src="card-images.js?v=5"></script><script src="list-search.js"></script>
+<script src="config.js"></script><script src="card-filters.js?v=2"></script><script src="card-images.js?v=5"></script><script src="list-search.js"></script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -404,9 +404,11 @@ byId('editionSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){closeE
 byId('galleryMode').onclick=()=>mode('gallery');
 byId('catalogMode').onclick=()=>mode('catalog');
 byId('search').addEventListener('input',render);
-for(const id of ['sort','set','offer','type','rarity'])byId(id).addEventListener('change',render);
-MTG_FILTER_META.makeCombos('color',render);
-MTG_FILTER_META.makeCombos('identity',render);
+const onFilterUpdate=()=>{render();if(metadataFilterActive())startMetadataLoad();};
+for(const id of ['sort','set','offer'])byId(id).addEventListener('change',render);
+for(const id of ['type','rarity'])byId(id).addEventListener('change',onFilterUpdate);
+MTG_FILTER_META.makeCombos('color',onFilterUpdate);
+MTG_FILTER_META.makeCombos('identity',onFilterUpdate);
 byId('resetfilters').onclick=()=>{byId('search').value='';byId('listText').value='';for(const id of ['set','offer','color','identity','type','rarity'])byId(id).value='all';MTG_FILTER_META.comboReset('color');MTG_FILTER_META.comboReset('identity');byId('sort').value='original';refreshEditionPicker();closeEditionPicker();render();};
 byId('more').onclick=appendCards;
 byId('closeDialog').onclick=closeCard;
