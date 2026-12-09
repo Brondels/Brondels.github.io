@@ -5,8 +5,8 @@
    No private collection payload or pricing is sent. */
 (function(){
 "use strict";
-const BASE_ACTIVE=5;
-const BASE_GAP_MS=180;
+const BASE_ACTIVE=4;
+const BASE_GAP_MS=300;
 const queue=[];
 let active=0, lastStart=0, draining=false, directFailures=0, proxyFailures=0, networkPressure=0;
 const loaded=new WeakMap();
@@ -15,7 +15,10 @@ function exactUrl(c,kind,back){
  return 'https://api.scryfall.com/cards/'+encodeURIComponent(String(c.s).toLowerCase())+'/'+encodeURIComponent(String(c.c))+'?format=image&version='+kind+(back?'&face=back':'');
 }
 function proxyUrl(url){
- return 'https://wsrv.nl/?url='+encodeURIComponent(url)+'&w=480&q=74&output=webp';
+ // Kept for API compatibility: the independent image cache accepts set and collector IDs.
+ const found=/\/cards\/([^/?]+)\/([^/?]+)/.exec(url);
+ if(!found)return url;
+ return 'https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art?s='+encodeURIComponent(found[1])+'&c='+encodeURIComponent(found[2])+'&v='+(url.includes('version=art_crop')?'art_crop':'normal')+(url.includes('face=back')?'&b=1':'');
 }
 function namedUrl(c,kind,back){
  const full=String(c.n||'').trim();
@@ -28,11 +31,10 @@ function missingArt(){
 }
 function options(c,kind,back){
  const direct=exactUrl(c,kind,back);
- const alternate=namedUrl(c,kind,back);
- const exact=directFailures>=2
-  ? [{url:proxyUrl(direct),kind:'proxy'}]
-  : [{url:direct,kind:'direct'},{url:proxyUrl(direct),kind:'proxy'}];
- return [...exact,{url:proxyUrl(alternate),kind:'named-proxy'}];
+ const cached=proxyUrl(direct);
+ // Supabase is also the collection's existing data host; it caches exact printings.
+ // A direct Scryfall URL is the final fallback if the cache cannot serve the image.
+ return [{url:cached,kind:'cache'},{url:direct,kind:'direct'}];
 }
 function release(job){
  if(job.released)return;
@@ -44,10 +46,10 @@ function schedule(){
  if(draining)return;
  draining=true;
  const elapsed=Date.now()-lastStart;
- const delay=Math.max(0,BASE_GAP_MS+networkPressure*180-elapsed);
+ const delay=Math.max(0,BASE_GAP_MS+networkPressure*250-elapsed);
  setTimeout(()=>{
   draining=false;
-  if(active>=Math.max(2,BASE_ACTIVE-Math.min(3,networkPressure))||!queue.length)return;
+  if(active>=Math.max(2,BASE_ACTIVE-Math.min(2,networkPressure))||!queue.length)return;
   const job=queue.shift();
   if(job.cancelled){schedule();return;}
   active++;job.inflight=true;lastStart=Date.now();
@@ -60,13 +62,13 @@ function attempt(job){
  const img=job.img,choice=job.candidates[job.index];
  const token=++job.tryToken;
  const timeout=()=>{if(loaded.get(img)===job&&!job.released&&!job.cancelled&&job.tryToken===token&&img.onerror)img.onerror();};
- setTimeout(timeout,choice.kind==='direct'?6500:9000);
+ setTimeout(timeout,choice.kind==='direct'?6500:13000);
  img.dataset.fallback=job.index?'true':'false';
  img.title=job.label+(job.index?' — резервный источник':'');
  img.onerror=()=>{
   if(loaded.get(img)!==job||job.cancelled)return;
   if(choice.kind==='direct')directFailures++;
-  if(choice.kind==='proxy'||choice.kind==='named-proxy')proxyFailures++;
+  if(choice.kind==='cache')proxyFailures++;
   networkPressure=Math.min(3,networkPressure+1);
   job.index++;
   if(job.index<job.candidates.length){
