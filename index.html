@@ -211,6 +211,9 @@ dialog{overscroll-behavior:contain}
 .filters-panel>.controls>.reset-filters:hover{border-color:#d6b77a;color:#f5dcad}
 @media(max-width:900px){.filters-panel>.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.filters-panel>.controls>.advanced-inner{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.filters-panel>.controls{gap:8px}.filters-panel>.controls>.advanced-inner{gap:8px;padding-top:10px}.filters-panel>.controls>.reset-filters{grid-column:auto}}
+
+/* Hide the entire filter panel in multi-card-list search mode. */
+.filters-panel[hidden]{display:none!important}
 </style>
 </head>
 <body class="mode-catalog">
@@ -280,14 +283,14 @@ function fillSets(){const el=byId('set');const previous=el.value;el.replaceChild
 function groupCards(){const q=byId('search').value.toLocaleLowerCase().trim(),listItems=app.listMode?MTG_LIST_SEARCH.read(byId('listText').value):null,set=byId('set').value,offer=byId('offer').value;const characteristics={color:byId('color').value,identity:byId('identity').value,type:byId('type').value,rarity:byId('rarity').value,colorCombo:MTG_FILTER_META.comboValue('color'),identityCombo:MTG_FILTER_META.comboValue('identity')};
 const filtered=app.cards.filter(c=>{
 if(app.listMode?!MTG_LIST_SEARCH.matches(c,listItems):!(c.n+' '+c.s+' '+c.c).toLocaleLowerCase().includes(q))return false;
-if(set!=='all'&&String(c.s).toUpperCase()!==set)return false;
-if(offer!=='all'&&c.offer!==offer)return false;
-if(!MTG_FILTER_META.matching(c,MTG_FILTER_META.get(c,app.metadata),characteristics))return false;
+if(!app.listMode&&set!=='all'&&String(c.s).toUpperCase()!==set)return false;
+if(!app.listMode&&offer!=='all'&&c.offer!==offer)return false;
+if(!app.listMode&&!MTG_FILTER_META.matching(c,MTG_FILTER_META.get(c,app.metadata),characteristics))return false;
 return true;
 });
 const groups=new Map();
 for(const c of filtered){const key=c.n.toLocaleLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
-const result=[...groups.values()],sort=byId('sort').value;
+const result=[...groups.values()],sort=app.listMode?'original':byId('sort').value;
 if(sort==='name')result.sort((a,b)=>a[0].n.localeCompare(b[0].n));
 if(sort==='qty')result.sort((a,b)=>sumQty(b)-sumQty(a));
 return result;
@@ -355,6 +358,8 @@ function setSearchMode(isList){
  app.listMode=isList;
  byId('listSearchArea').hidden=!isList;
  byId('search').hidden=isList;
+ document.querySelector('.filters-panel').hidden=isList;
+ if(isList)closeEditionPicker();
  byId('singleSearch').setAttribute('aria-pressed',String(!isList));
  byId('listSearch').setAttribute('aria-pressed',String(isList));
  render();
