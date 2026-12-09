@@ -43,24 +43,26 @@ function missing(cards,metadata){
  return a;
 }
 let task=null;
+let metadataCooldownUntil=0;
 async function ensure(cards,metadata,onProgress,onLoaded){
  if(task)return task;
+ if(Date.now()<metadataCooldownUntil){onProgress&&onProgress('Scryfall временно ограничил запросы характеристик. Повтори позже.');return;}
  const todo=missing(cards,metadata);
  if(!todo.length){onProgress&&onProgress('Характеристики карт загружены');return;}
  task=(async()=>{
   let done=0,fail=0; const total=todo.length;
-  for(let i=0;i<todo.length;i+=65){
-   const batch=todo.slice(i,i+65);
+  for(let i=0;i<todo.length;i+=10){
+   const batch=todo.slice(i,i+10);
    onProgress&&onProgress('Загрузка цветов, типов и мана-стоимости: '+done+' / '+total);
    const ids=batch.map(c=>({set:String(c.s).toLowerCase(),collector_number:String(c.c)}));
    try{
-    let response,attempts=0;
-    do{
-     response=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',
+    const response=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',
        headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:ids})});
-     if(response.ok)break;
-     attempts++;if(attempts<3)await new Promise(r=>setTimeout(r,1100*attempts));
-    }while(attempts<3);
+    if(response.status===429){
+     metadataCooldownUntil=Date.now()+10*60*1000;
+     onProgress&&onProgress('Scryfall ограничил запросы (429). Загрузка остановлена на 10 минут.');
+     break;
+    }
     if(!response.ok)throw Error('Scryfall HTTP '+response.status);
     const data=await response.json();
     const found=new Map((data.data||[]).map(d=>[String(d.set).toLowerCase()+'/'+String(d.collector_number).toLowerCase(),d]));
@@ -73,7 +75,7 @@ async function ensure(cards,metadata,onProgress,onLoaded){
     onLoaded&&onLoaded();
    }catch(e){fail+=batch.length;onProgress&&onProgress('Не удалось получить часть данных: '+e.message);}
    done+=batch.length;
-   await new Promise(r=>setTimeout(r,650));
+   await new Promise(r=>setTimeout(r,1500));
   }
   onProgress&&onProgress(fail?'Характеристики загружены частично: '+(total-fail)+' / '+total:'Характеристики карт загружены');
  })().finally(()=>{task=null;});
