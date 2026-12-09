@@ -268,7 +268,7 @@ dialog{overscroll-behavior:contain}
 </div>
 <div class="dialog-inner"><div class="versions" id="versions"></div></div>
 </dialog>
-<script src="config.js"></script><script src="card-filters.js?v=2"></script><script src="card-images.js?v=7"></script><script src="list-search.js"></script>
+<script src="config.js"></script><script src="card-filters.js?v=3"></script><script src="card-images.js?v=9"></script><script src="list-search.js"></script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -296,7 +296,9 @@ if(sort==='name')result.sort((a,b)=>a[0].n.localeCompare(b[0].n));
 if(sort==='qty')result.sort((a,b)=>sumQty(b)-sumQty(a));
 return result;
 }
-function render(){renderListFeedback();app.filtered=groupCards();app.shown=0;byId('catalog').replaceChildren();byId('empty').hidden=app.filtered.length!==0;appendCards();}
+let renderPending=false;
+function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(()=>{renderPending=false;render();});}
+function render(){renderListFeedback();app.filtered=groupCards();app.shown=0;byId('catalog').replaceChildren();const pending=!app.listMode&&metadataFilterActive()&&MTG_FILTER_META.missing(app.cards,app.metadata).length>0;byId('empty').textContent=pending?'Характеристики карт загружаются. Результаты будут появляться по мере загрузки.':'По вашему запросу карты не найдены.';byId('empty').hidden=app.filtered.length!==0;appendCards();}
 function appendCards(){const end=Math.min(app.shown+72,app.filtered.length);const fragment=document.createDocumentFragment();for(const group of app.filtered.slice(app.shown,end)){
 const first=group[0],all=app.cards.filter(c=>c.n.toLocaleLowerCase()===first.n.toLocaleLowerCase());
 const card=node('article','card');
@@ -339,10 +341,10 @@ function startMetadataLoad(){
  metaLoading=true;
  MTG_FILTER_META.ensure(app.cards,app.metadata,
   message=>setStatus(message),
-  ()=>{if(metadataFilterActive())render();}
+  ()=>{if(metadataFilterActive())requestRender();}
  ).then(()=>{
   metaLoading=false;
-  if(metadataFilterActive())render();
+  if(metadataFilterActive())requestRender();
   setStatus('Коллекция синхронизирована · характеристики карт загружены');
  }).catch(e=>{metaLoading=false;setStatus('Не все характеристики доступны: '+e.message,true);});
 }
@@ -368,7 +370,7 @@ function setSearchMode(isList){
 }
 byId('singleSearch').onclick=()=>setSearchMode(false);
 byId('listSearch').onclick=()=>setSearchMode(true);
-byId('listText').addEventListener('input',render);
+byId('listText').addEventListener('input',requestRender);
 
 
 function refreshEditionPicker(){
@@ -403,8 +405,8 @@ byId('editionSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){closeE
 
 byId('galleryMode').onclick=()=>mode('gallery');
 byId('catalogMode').onclick=()=>mode('catalog');
-byId('search').addEventListener('input',render);
-const onFilterUpdate=()=>{render();if(metadataFilterActive())startMetadataLoad();};
+byId('search').addEventListener('input',requestRender);
+const onFilterUpdate=()=>{requestRender();if(metadataFilterActive()&&!app.listMode)startMetadataLoad();};
 for(const id of ['sort','set','offer'])byId(id).addEventListener('change',render);
 for(const id of ['type','rarity'])byId(id).addEventListener('change',onFilterUpdate);
 MTG_FILTER_META.makeCombos('color',onFilterUpdate);
