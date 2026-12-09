@@ -1,0 +1,51 @@
+/* MTG multi-card list search, shared by public catalogue and owner console. */
+(function(){
+"use strict";
+function normalise(name){return String(name||'').trim().normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s*\/\/\s*/g,' // ').replace(/\s+/g,' ').toLocaleLowerCase();}
+function read(raw){
+ const names=[],seen=new Set();
+ const lines=String(raw||'').replace(/\r/g,'').split('\n');
+ for(let line of lines){
+  line=line.trim();
+  if(!line||/^#(?!\d)/.test(line)||/^(sideboard|commander|companions?|maybeboard|mainboard)\s*:?\s*$/i.test(line))continue;
+  line=line.replace(/^(?:SB|MB|CMD)\s*:\s*/i,'');
+  line=line.replace(/^[\-*•]\s*/,'');
+  line=line.replace(/^(?:(?:\d{1,4})\s*[x×]?\s+|(?:\d{1,4})[x×]\s*)/i,'');
+  // Moxfield/Archidekt exports: Card Name (SET) 123 *F*.
+  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?:[a-z]?-?\d+[a-z]?(?:\/\d+)?)\s*(?:\*(?:F|E)\*)?\s*$/i,'');
+  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s*$/i,'');
+  line=line.replace(/\s+\*(?:F|E)\*\s*$/i,'');
+  line=line.trim();
+  const key=normalise(line);
+  if(!key||seen.has(key))continue;
+  seen.add(key);names.push({label:line,key});
+ }
+ return names;
+}
+function keysFor(card){
+ const full=normalise(card.n),first=full.split(' // ')[0];
+ return [full,first];
+}
+function results(items,cards){
+ const inventory=new Map();
+ for(const c of cards){
+  for(const key of keysFor(c)){
+   let m=inventory.get(key);
+   if(!m){m={names:new Set(),qty:0};inventory.set(key,m);}
+   if(!m.names.has(c.n)){
+    m.names.add(c.n);
+    m.qty+=(cards.filter(v=>v.n===c.n).reduce((sum,v)=>sum+Number(v.q||0),0));
+   }
+  }
+ }
+ const found=[],missing=[];
+ for(const item of items){const m=inventory.get(item.key);(m?found:missing).push(m?{...item,qty:m.qty}:item);}
+ return {found,missing};
+}
+function matches(c,items){
+ if(!items.length)return true;
+ const set=new Set(items.map(v=>v.key));
+ return keysFor(c).some(k=>set.has(k));
+}
+window.MTG_LIST_SEARCH={normalise,read,results,matches};
+})();
