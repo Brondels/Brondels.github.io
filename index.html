@@ -215,6 +215,22 @@ dialog{overscroll-behavior:contain}
 
 /* Hide the entire filter panel in multi-card-list search mode. */
 .filters-panel[hidden]{display:none!important}
+/* Floating, searchable set selector (does not push other filters down). */
+.filters-panel>.controls>.edition-control{position:relative;z-index:1;min-width:0;width:100%;height:44px}
+.filters-panel>.controls>.edition-control:has(.edition-panel:not([hidden])){z-index:50}
+.filters-panel .edition-control>.edition-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:44px;min-width:0;background:#222b38;border:1px solid #455063;border-radius:9px;color:#eff2f5;padding:9px 12px;font-size:13px;text-align:left}
+.filters-panel .edition-control>.edition-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filters-panel .edition-control>.edition-trigger:hover,.filters-panel .edition-control>.edition-trigger[aria-expanded=true]{border-color:#d6b77a}
+.filters-panel .edition-control>.edition-panel{position:absolute;top:calc(100% + 7px);left:0;z-index:60;width:min(350px,calc(100vw - 30px));min-width:0;display:flex;flex-direction:column;gap:9px;padding:13px;background:#1a222e;border:1px solid #706044;border-radius:11px;box-shadow:0 18px 45px #000b}
+.filters-panel .edition-control>.edition-panel[hidden]{display:none!important}
+.filters-panel .edition-control>.edition-panel label{font-size:11px;color:#e2c48e;font-weight:800;letter-spacing:.05em}
+.filters-panel .edition-control>.edition-panel #editionSearch{display:block;width:100%;min-width:0;max-width:none;height:42px;flex:none;background:#242d3b;border:1px solid #536075;border-radius:8px;padding:9px 12px}
+.filters-panel .edition-control .edition-options{max-height:min(300px,50dvh);overflow-y:auto;display:flex;flex-direction:column;gap:5px;overscroll-behavior:contain}
+.filters-panel .edition-control .edition-options .edition-option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:37px;width:100%;padding:8px 11px;text-align:left}
+.filters-panel .edition-control .edition-count{font-size:11px;color:#a6b3c4;font-variant-numeric:tabular-nums}
+.filters-panel .edition-control .edition-options .edition-option[aria-pressed=true] .edition-count{color:#e5c998}
+@media(max-width:900px){.filters-panel .edition-control>.edition-panel{left:auto;right:0}}
+
 </style>
 </head>
 <body class="mode-catalog">
@@ -240,8 +256,15 @@ dialog{overscroll-behavior:contain}
 <div class="controls">
 <select id="sort" aria-label="Сортировка"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option></select>
 
-<button id="editionToggle" class="edition-trigger" type="button" aria-controls="editionPanel" aria-expanded="false">Все издания <span aria-hidden="true">⌄</span></button>
+<div id="editionControl" class="edition-control">
+<button id="editionToggle" class="edition-trigger" type="button" aria-haspopup="true" aria-controls="editionPanel" aria-expanded="false"><span id="editionToggleLabel">Все издания</span><span aria-hidden="true">⌄</span></button>
 <select id="set" class="edition-source" aria-label="Издание" hidden><option value="all">Все издания</option></select>
+<div id="editionPanel" class="edition-panel" hidden>
+<label for="editionSearch">Поиск сета</label>
+<input id="editionSearch" type="search" autocomplete="off" placeholder="Например: FDN, ONE, ZNR…" aria-label="Поиск сета по коду">
+<div id="editionOptions" class="edition-options" role="group" aria-label="Доступные сеты"></div>
+</div>
+</div>
 <select id="color" aria-label="Цвет карты"><option value="all">Все цвета</option><option value="W">⚪ Белый</option><option value="U">🔵 Синий</option><option value="B">⚫ Чёрный</option><option value="R">🔴 Красный</option><option value="G">🟢 Зелёный</option><option value="M">Многоцветные</option><option value="C">Бесцветные</option></select>
 <button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button><div class="advanced-inner" id="advancedContent">
 <select id="identity" aria-label="Цветовая идентичность для Commander"><option value="all">Любая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select>
@@ -249,11 +272,6 @@ dialog{overscroll-behavior:contain}
 <select id="rarity" aria-label="Редкость"><option value="all">Любая редкость</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="mythic">Мифическая</option></select>
 
 <select id="offer" aria-label="Обмен и продажа"><option value="all">Все предложения</option><option value="sell">Продаю</option><option value="trade">Обмен</option></select>
-</div>
-<div id="editionPanel" class="edition-panel" hidden>
-<label for="editionSearch">Поиск издания</label>
-<input id="editionSearch" type="search" autocomplete="off" placeholder="Например: FDN, ONE, ZNR…" aria-label="Поиск по коду издания">
-<div id="editionOptions" class="edition-options" role="group" aria-label="Доступные издания"></div>
 </div></div></section>
 <div class="status" id="status" role="status">Загружаем галерею…</div>
 <div class="catalog" id="catalog"></div>
@@ -375,21 +393,35 @@ byId('listText').addEventListener('input',requestRender);
 
 function refreshEditionPicker(){
  const selected=byId('set').value;
- byId('editionToggle').firstChild.textContent=selected==='all'?'Все издания ':selected+' ';
+ byId('editionToggleLabel').textContent=selected==='all'?'Все издания':selected;
  if(!byId('editionPanel').hidden)renderEditionOptions();
 }
 function renderEditionOptions(){
- const el=byId('editionOptions'),codes=[...byId('set').options].map(o=>({value:o.value,label:o.textContent}));
- const needle=byId('editionSearch').value.trim().toLocaleLowerCase();
- el.replaceChildren();
- const visible=codes.filter(o=>o.value==='all'||o.label.toLocaleLowerCase().includes(needle));
- for(const opt of visible){
-  const button=document.createElement('button');button.type='button';button.className='edition-option';
-  button.textContent=opt.label;button.setAttribute('aria-pressed',String(byId('set').value===opt.value));
-  button.onclick=()=>{byId('set').value=opt.value;closeEditionPicker();refreshEditionPicker();byId('set').dispatchEvent(new Event('change',{bubbles:true}));};
-  el.append(button);
- }
- if(!visible.length)el.append(Object.assign(document.createElement('p'),{textContent:'Издания не найдены'}));
+  const el=byId('editionOptions'),codes=[...byId('set').options].map(o=>({value:o.value,label:o.textContent}));
+  const needle=byId('editionSearch').value.trim().toLocaleLowerCase();
+  const counts=new Map();
+  for(const card of app.cards){
+    const code=String(card.s||'').toUpperCase();
+    counts.set(code,(counts.get(code)||0)+1);
+  }
+  el.replaceChildren();
+  const visible=codes.filter(o=>o.value==='all'||o.label.toLocaleLowerCase().includes(needle));
+  for(const opt of visible){
+    const button=document.createElement('button');button.type='button';button.className='edition-option';
+    const name=node('span','',opt.label);
+    const count=node('span','edition-count',(opt.value==='all'?app.cards.length:(counts.get(opt.value)||0)).toLocaleString('ru-RU'));
+    button.append(name,count);
+    button.setAttribute('aria-pressed',String(byId('set').value===opt.value));
+    button.onclick=()=>{
+      byId('set').value=opt.value;
+      closeEditionPicker();
+      refreshEditionPicker();
+      byId('set').dispatchEvent(new Event('change',{bubbles:true}));
+      byId('editionToggle').focus();
+    };
+    el.append(button);
+  }
+  if(!visible.length)el.append(Object.assign(document.createElement('p'),{textContent:'Сеты не найдены'}));
 }
 function closeEditionPicker(){
  byId('editionPanel').hidden=true;
@@ -401,7 +433,14 @@ byId('editionToggle').onclick=()=>{
  if(opening){byId('editionSearch').value='';renderEditionOptions();byId('editionSearch').focus();}
 };
 byId('editionSearch').addEventListener('input',renderEditionOptions);
-byId('editionSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){closeEditionPicker();byId('editionToggle').focus();}});
+byId('editionControl').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!byId('editionPanel').hidden){
+    e.preventDefault();closeEditionPicker();byId('editionToggle').focus();
+  }
+});
+document.addEventListener('pointerdown',e=>{
+  if(!byId('editionPanel').hidden&&!byId('editionControl').contains(e.target))closeEditionPicker();
+});
 
 byId('galleryMode').onclick=()=>mode('gallery');
 byId('catalogMode').onclick=()=>mode('catalog');
