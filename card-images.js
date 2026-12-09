@@ -5,17 +5,17 @@
    No private collection payload or pricing is sent. */
 (function(){
 "use strict";
-const MAX_ACTIVE=2;
-const START_GAP_MS=650;
+const BASE_ACTIVE=5;
+const BASE_GAP_MS=180;
 const queue=[];
-let active=0, lastStart=0, draining=false, directFailures=0, proxyFailures=0;
+let active=0, lastStart=0, draining=false, directFailures=0, proxyFailures=0, networkPressure=0;
 const loaded=new WeakMap();
 let watcher=null;
 function exactUrl(c,kind,back){
  return 'https://api.scryfall.com/cards/'+encodeURIComponent(String(c.s).toLowerCase())+'/'+encodeURIComponent(String(c.c))+'?format=image&version='+kind+(back?'&face=back':'');
 }
 function proxyUrl(url){
- return 'https://wsrv.nl/?url='+encodeURIComponent(url)+'&output=webp';
+ return 'https://wsrv.nl/?url='+encodeURIComponent(url)+'&w=480&q=74&output=webp';
 }
 function namedUrl(c,kind,back){
  const full=String(c.n||'').trim();
@@ -44,10 +44,10 @@ function schedule(){
  if(draining)return;
  draining=true;
  const elapsed=Date.now()-lastStart;
- const delay=Math.max(0,START_GAP_MS-elapsed);
+ const delay=Math.max(0,BASE_GAP_MS+networkPressure*180-elapsed);
  setTimeout(()=>{
   draining=false;
-  if(active>=MAX_ACTIVE||!queue.length)return;
+  if(active>=Math.max(2,BASE_ACTIVE-Math.min(3,networkPressure))||!queue.length)return;
   const job=queue.shift();
   if(job.cancelled){schedule();return;}
   active++;job.inflight=true;lastStart=Date.now();
@@ -60,13 +60,14 @@ function attempt(job){
  const img=job.img,choice=job.candidates[job.index];
  const token=++job.tryToken;
  const timeout=()=>{if(loaded.get(img)===job&&!job.released&&!job.cancelled&&job.tryToken===token&&img.onerror)img.onerror();};
- setTimeout(timeout,11000);
+ setTimeout(timeout,choice.kind==='direct'?6500:9000);
  img.dataset.fallback=job.index?'true':'false';
  img.title=job.label+(job.index?' — резервный источник':'');
  img.onerror=()=>{
   if(loaded.get(img)!==job||job.cancelled)return;
   if(choice.kind==='direct')directFailures++;
   if(choice.kind==='proxy'||choice.kind==='named-proxy')proxyFailures++;
+  networkPressure=Math.min(3,networkPressure+1);
   job.index++;
   if(job.index<job.candidates.length){
    // A broken image host should not generate instant retries across all cards.
@@ -82,6 +83,7 @@ function attempt(job){
  img.onload=()=>{
   if(loaded.get(img)!==job||job.cancelled)return;
   if(job.index)img.title=job.label+' — загружено через резервный источник';
+  networkPressure=Math.max(0,networkPressure-1);
   release(job);
  };
  img.src=choice.url;
