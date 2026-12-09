@@ -1,8 +1,6 @@
-/* Brondels' Archive: deliberately rate-limited, lazy-loaded card art.
-   Scryfall API has a per-IP request cap; do not blast it with dozens of
-   simultaneous image redirects. A separate wsrv.nl proxy is the fallback.
-   Data sent: public set code, collector number, and optionally card name.
-   No private collection payload or pricing is sent. */
+/* Brondels' Archive: lazy card art with dedicated public Supabase Storage cache.
+   All exact print images are fetched and cached server-side. Scryfall is the fallback.
+   No private pricing or unpublished inventory is ever sent to the cache. */
 (function(){
 "use strict";
 const BASE_ACTIVE=4;
