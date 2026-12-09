@@ -360,15 +360,55 @@ container.append(tile);
 }
 byId('cardDialog').showModal();}
 function closeCard(){app.opened=null;byId('cardDialog').close();}
-async function refresh(){try{
-const cfg=window.MTG_CONFIG;if(!cfg||!cfg.url||!cfg.key)throw new Error('Не настроено подключение коллекции');
-const url=cfg.url+'/rest/v1/collection_public?select=payload%2Crevision&id=eq.1';
-const res=await fetch(url,{headers:{'apikey':cfg.key,'Accept':'application/json'},cache:'no-store'});
-if(!res.ok)throw new Error('Ошибка подключения ('+res.status+')');
-const rows=await res.json();const data=rows[0];if(!data||!data.payload||!Array.isArray(data.payload.cards))throw new Error('Коллекция пока не опубликована');
-if(data.revision!==app.revision){app.revision=data.revision;app.cards=data.payload.cards;app.metadata=data.payload.metadata||{};MTG_FILTER_META.seed(app.cards,app.metadata);updateStats();fillSets();render();}
-setStatus('Коллекция синхронизирована · '+app.cards.length.toLocaleString('ru-RU')+' позиций');
-}catch(e){setStatus(e.message,true);}
+/* Load full collection on entry; poll the lightweight revision only afterwards. */
+const COLLECTION_POLL_MS=60000;
+let fullRefreshTask=null;
+let revisionCheckTask=null;
+async function fetchCollectionRows(columns){
+ const cfg=window.MTG_CONFIG;
+ if(!cfg||!cfg.url||!cfg.key)throw new Error('Не настроено подключение коллекции');
+ const url=cfg.url+'/rest/v1/collection_public?select='+encodeURIComponent(columns)+'&id=eq.1';
+ const response=await fetch(url,{headers:{'apikey':cfg.key,'Accept':'application/json'},cache:'no-store'});
+ if(!response.ok)throw new Error('Ошибка подключения ('+response.status+')');
+ return response.json();
+}
+function refresh(isUpdate=false){
+ if(fullRefreshTask)return fullRefreshTask;
+ fullRefreshTask=(async()=>{
+  try{
+   const rows=await fetchCollectionRows('payload,revision');
+   const data=rows[0];
+   if(!data||!data.payload||!Array.isArray(data.payload.cards))throw new Error('Коллекция пока не опубликована');
+   if(data.revision!==app.revision){
+    app.revision=data.revision;
+    app.cards=data.payload.cards;
+    app.metadata=data.payload.metadata||{};
+    MTG_FILTER_META.seed(app.cards,app.metadata);
+    updateStats();fillSets();render();
+    setStatus((isUpdate?'Коллекция обновлена':'Коллекция загружена')+' · '+app.cards.length.toLocaleString('ru-RU')+' позиций');
+   }
+  }catch(e){
+   if(app.revision<0)setStatus(e.message,true);
+   else console.warn('Не удалось обновить коллекцию:',e);
+  }
+ })().finally(()=>{fullRefreshTask=null;});
+ return fullRefreshTask;
+}
+function checkCollectionRevision(){
+ if(revisionCheckTask||fullRefreshTask||document.hidden||navigator.onLine===false)return Promise.resolve();
+ revisionCheckTask=(async()=>{
+  try{
+   // Retry the full initial load if the page opened while offline.
+   if(app.revision<0){await refresh();return;}
+   const rows=await fetchCollectionRows('revision');
+   if(!rows[0]||!Number.isInteger(rows[0].revision))throw new Error('Не удалось проверить версию коллекции');
+   if(rows[0].revision!==app.revision)await refresh(true);
+  }catch(e){
+   // Keep the already loaded collection usable when a background check fails.
+   console.warn('Не удалось проверить версию коллекции:',e);
+  }
+ })().finally(()=>{revisionCheckTask=null;});
+ return revisionCheckTask;
 }
 
 let metaLoading=false;
@@ -383,7 +423,7 @@ function startMetadataLoad(){
  ).then(()=>{
   metaLoading=false;
   if(metadataFilterActive())requestRender();
-  setStatus('Коллекция синхронизирована · характеристики карт загружены');
+  // The metadata loader already reports its outcome through onProgress.
  }).catch(e=>{metaLoading=false;setStatus('Не все характеристики доступны: '+e.message,true);});
 }
 
@@ -520,6 +560,10 @@ byId('closeDialog').onclick=closeCard;
 byId('cardDialog').addEventListener('close',()=>{app.opened=null;});
 byId('cardDialog').onclick=e=>{if(e.target===byId('cardDialog'))closeCard();};
 refresh();
-setInterval(refresh,60000);
+setInterval(checkCollectionRevision,COLLECTION_POLL_MS);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)checkCollectionRevision();
+});
+window.addEventListener('online',checkCollectionRevision);
 </script>
 </body></html>
