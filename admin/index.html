@@ -294,11 +294,68 @@ dialog{overscroll-behavior:contain}
 
 /* Hide the entire filter panel in multi-card-list search mode. */
 .filters-panel[hidden]{display:none!important}
-</style><header><div class="hero-shell"><div class="hero-top"><div class="brand"><div class="eyebrow">✦ THE ARCHIVE · MAGIC: THE GATHERING</div><h1>Brondels’ <span>Archive</span></h1><p class="hero-desc">Коллекция Magic: The Gathering · карты, издания и находки.</p></div><div class="hero-right"><div class="hero-stat-label">В коллекции</div><div id="stats"></div></div></div><div class="controls owner-toolbar"><span class="owner-label">Управление коллекцией</span><button id="login">Вход владельца</button><button id="logout" hidden>Выйти</button><button id="publish" hidden>Опубликовать изменения</button><label id="privacy" hidden><input type="checkbox" id="hidevalue"> Скрыть цены от гостей</label><span id="cloudstatus" role="status"></span></div></div><div class="filter-shell"><div class="filter-heading"><div><span class="section-eyebrow">ОТКРОЙ СВОЮ КАРТУ</span><h2>Исследовать коллекцию</h2></div><div class="view-switch" role="group" aria-label="Режим просмотра"><button id="viewgallery" type="button" aria-pressed="true">▧ Галерея</button><button id="viewcatalog" type="button" aria-pressed="false">☷ Каталог</button></div></div><section class="search-panel" aria-label="Поиск по коллекции"><div class="search-panel-top"><span class="section-eyebrow">ПОИСК КАРТ</span><div class="search-modes" role="group" aria-label="Режим поиска"><button type="button" id="singleSearch" aria-pressed="true">Одна карта</button><button type="button" id="listSearch" aria-pressed="false">По списку</button></div></div>
+
+/* Private admin entrance: content is not rendered before verified owner session. */
+#adminApp[hidden],#authGate[hidden],#adminLoginForm[hidden],#mfaForm[hidden],#deniedInfo[hidden],#mfaSetup[hidden],#mfaSetupDialog[hidden]{display:none!important}
+.auth-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 20%,#2b2b25 0%,#111821 66%,#10141a 100%)}
+.auth-gate-card{width:min(440px,100%);background:linear-gradient(145deg,#222b36,#171c25);border:1px solid #6f5c3a;border-radius:17px;padding:clamp(22px,5vw,36px);box-shadow:0 20px 70px #0006}
+.auth-gate-card .eyebrow{color:#d8b979;font-size:11px;letter-spacing:.18em;font-weight:800}
+.auth-gate-card h1{font-size:27px;margin:12px 0}
+.auth-gate-card p{color:#bac5d2;line-height:1.55;font-size:14px}
+.auth-form{display:grid;gap:14px;margin-top:22px}
+.auth-form label{display:grid;gap:7px;font-size:12px;color:#d9c6a0;font-weight:650}
+.auth-form input{display:block;width:100%;min-width:0;flex:none;height:45px}
+.auth-form button{min-height:44px;background:linear-gradient(100deg,#b89758,#dfc38d);color:#171717;border-color:#d6b77a;font-weight:800}
+.auth-back{display:inline-block;margin-top:22px;color:#c5d1e1;font-size:13px;text-decoration:underline}
+.auth-status{min-height:20px;margin-top:15px;color:#ebbb8c;font-size:13px;overflow-wrap:anywhere}
+.auth-gate-card button:disabled{opacity:.55;cursor:progress}
+#mfaSetupDialog{width:min(480px,95vw);padding:24px}
+#mfaSetupDialog::backdrop{background:#000c}
+#mfaSetupDialog h2{color:#e2c58f;font-size:20px;margin-bottom:12px}
+#mfaQr{display:block;max-width:210px;width:100%;height:auto;margin:15px auto;background:#fff;padding:10px;border-radius:10px}
+#mfaSecret{display:block;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:12px;color:#e3c991}
+#mfaSetupDialog form{display:grid;gap:12px}
+#mfaSetupDialog input{width:100%;min-width:0;flex:none}
+#mfaSetupDialog .mfa-actions{display:flex;gap:8px;flex-wrap:wrap}
+#mfaSetupDialog .mfa-actions button{flex:1}
+</style>
+<section id="authGate" class="auth-gate" aria-label="Вход в управление коллекцией">
+ <div class="auth-gate-card">
+  <div class="eyebrow">✦ BRONDELS' ARCHIVE · PRIVATE</div>
+  <h1>Вход в архив</h1>
+  <p id="authDescription">Панель управления доступна только владельцу коллекции.</p>
+  <form id="adminLoginForm" class="auth-form">
+   <label>Электронная почта<input id="authEmail" type="email" autocomplete="username" required placeholder="Адрес владельца"></label>
+   <label>Пароль<input id="authPassword" type="password" autocomplete="current-password" required></label>
+   <button id="authLoginButton" type="submit">Войти в админку</button>
+  </form>
+  <form id="mfaForm" class="auth-form" hidden>
+   <label>Код из приложения-аутентификатора<input id="mfaCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="6 цифр"></label>
+   <button id="mfaVerifyButton" type="submit">Подтвердить код</button>
+   <button id="mfaCancel" type="button">Войти с другой учётной записью</button>
+  </form>
+  <div id="deniedInfo" hidden><p>Эта учётная запись не является владельцем коллекции.</p><button id="deniedLogout" type="button">Выйти</button></div>
+  <div id="authStatus" class="auth-status" role="status" aria-live="polite"></div>
+  <a class="auth-back" href="/">← Вернуться к коллекции</a>
+ </div>
+</section>
+<div id="adminApp" hidden><header><div class="hero-shell"><div class="hero-top"><div class="brand"><div class="eyebrow">✦ THE ARCHIVE · MAGIC: THE GATHERING</div><h1>Brondels’ <span>Archive</span></h1><p class="hero-desc">Коллекция Magic: The Gathering · карты, издания и находки.</p></div><div class="hero-right"><div class="hero-stat-label">В коллекции</div><div id="stats"></div></div></div><div class="controls owner-toolbar"><span class="owner-label">Управление коллекцией</span><button id="mfaSetup" type="button" hidden>Защита 2FA</button><button id="logout" hidden>Выйти</button><button id="publish" hidden>Опубликовать изменения</button><label id="privacy" hidden><input type="checkbox" id="hidevalue"> Скрыть цены от гостей</label><span id="cloudstatus" role="status"></span></div></div><div class="filter-shell"><div class="filter-heading"><div><span class="section-eyebrow">ОТКРОЙ СВОЮ КАРТУ</span><h2>Исследовать коллекцию</h2></div><div class="view-switch" role="group" aria-label="Режим просмотра"><button id="viewgallery" type="button" aria-pressed="true">▧ Галерея</button><button id="viewcatalog" type="button" aria-pressed="false">☷ Каталог</button></div></div><section class="search-panel" aria-label="Поиск по коллекции"><div class="search-panel-top"><span class="section-eyebrow">ПОИСК КАРТ</span><div class="search-modes" role="group" aria-label="Режим поиска"><button type="button" id="singleSearch" aria-pressed="true">Одна карта</button><button type="button" id="listSearch" aria-pressed="false">По списку</button></div></div>
 <div class="search-wrap"><span class="search-glyph" aria-hidden="true">⌕</span><input id="search" aria-label="Поиск по названию, изданию или номеру" placeholder="Поиск карты, издания, номера…"></div>
 <div id="listSearchArea" hidden><label class="list-hint" for="listText">Вставь названия по одному на строку (поддерживаются количества и экспорт Moxfield)</label><textarea id="listText" rows="5" spellcheck="false" placeholder="1 Sol Ring (CMM) 396&#10;4 Swords to Plowshares&#10;1 Atraxa, Praetors' Voice"></textarea><div id="listFeedback" class="list-feedback" aria-live="polite"></div></div>
 </section>
-<section class="filters-panel" aria-label="Фильтры и сортировка"><div class="search-panel-top"><span class="section-eyebrow">ФИЛЬТРЫ И СОРТИРОВКА</span></div><div class="controls filter-controls"><select id="sort"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option><option value="price">По цене ↓</option><option value="total">По стоимости копий ↓</option><option value="set">По изданию</option></select><button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button><details class="action-menu" id="actionmenu"><summary>Действия</summary><div class="action-panel"><button id="addcard">Добавить карту</button><div class="action-label">Цены</div><button id="fetchprices">Загрузить цены Scryfall</button><button id="stopprices">Остановить</button><div class="action-label">Коллекция и файлы</div><button id="backup">Резервная копия JSON</button><button id="restore">Восстановить JSON</button><button id="exportcollection">Экспорт коллекции TXT</button><button id="export">Экспорт цен CSV</button><button id="import">Импорт цен CSV</button></div></details><div class="advanced-filter-content" id="advancedContent"><select id="tradefilter" aria-label="Предложения"><option value="all">Все предложения</option><option value="sell">Продаю</option><option value="trade">Обмен</option></select><select id="colorfilter" aria-label="Цвет карты"><option value="all">Все цвета карт</option><option value="W">Белый</option><option value="U">Синий</option><option value="B">Чёрный</option><option value="R">Красный</option><option value="G">Зелёный</option><option value="C">Бесцветный</option><option value="M">Многоцветный</option></select><select id="identityfilter" aria-label="Цветовая идентичность для Commander"><option value="all">Любая цветовая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select><select id="typefilter"><option value="all">Все типы</option><option>Creature</option><option>Land</option><option>Artifact</option><option>Enchantment</option><option value="Instant">Мгновенное заклинание</option><option value="Sorcery">Волшебство</option><option>Planeswalker</option><option>Battle</option></select><select id="rarityfilter"><option value="all">Все редкости</option><option value="common">common</option><option value="uncommon">uncommon</option><option value="rare">rare</option><option value="mythic">mythic</option></select><select id="mode" aria-label="Вид изображений в каталоге"><option value="normal">Полные карты</option><option value="art_crop">Только арты</option></select></div><input id="backupfile" type="file" accept=".json" hidden><input id="csv" type="file" accept=".csv" hidden></div></section><div class="valuation-wrap"><div id="valuation" aria-live="polite"></div></div><div class="controls exchange-controls"><label>Курс ₽ / $ <input id="rate" type="number" min="0.01" step="0.0001" value="83.7995" style="min-width:0;width:110px"></label></div><div id="progress" aria-live="polite"></div><small>TopDeck и ручные цены имеют приоритет. Scryfall — зарубежная оценка, не цена продажи в РФ. Курс по умолчанию на 09.12.2026. </small><br><small>Изображения Scryfall загружаются через интернет. Нажми на название для поиска карты.</small></div></header><nav id="detailnav" class="detail-navigation" aria-label="Возврат к просмотру коллекции" hidden><button id="backgallery" type="button">← Назад к галерее</button><span id="detailtitle"></span></nav><main id="grid" aria-label="Карточки коллекции"></main><button class="more" id="more">Показать ещё карты ↓</button><dialog id="editor"><h2 id="edtitle"></h2><button id="edclose">Закрыть</button><p id="edstatus"></p><label>Покрытие <select id="edfinish"><option value="">Обычная</option><option value="*F*">Foil</option><option value="*E*">Etched</option></select></label><label>Количество для изменения <input id="edqty" type="number" min="1" value="1" style="width:80px;min-width:0"></label><div id="edlist" class="editions"></div></dialog><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js"></script><script src="../card-images.js"></script><script src="../list-search.js"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
+<section class="filters-panel" aria-label="Фильтры и сортировка"><div class="search-panel-top"><span class="section-eyebrow">ФИЛЬТРЫ И СОРТИРОВКА</span></div><div class="controls filter-controls"><select id="sort"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option><option value="price">По цене ↓</option><option value="total">По стоимости копий ↓</option><option value="set">По изданию</option></select><button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button><details class="action-menu" id="actionmenu"><summary>Действия</summary><div class="action-panel"><button id="addcard">Добавить карту</button><div class="action-label">Цены</div><button id="fetchprices">Загрузить цены Scryfall</button><button id="stopprices">Остановить</button><div class="action-label">Коллекция и файлы</div><button id="backup">Резервная копия JSON</button><button id="restore">Восстановить JSON</button><button id="exportcollection">Экспорт коллекции TXT</button><button id="export">Экспорт цен CSV</button><button id="import">Импорт цен CSV</button></div></details><div class="advanced-filter-content" id="advancedContent"><select id="tradefilter" aria-label="Предложения"><option value="all">Все предложения</option><option value="sell">Продаю</option><option value="trade">Обмен</option></select><select id="colorfilter" aria-label="Цвет карты"><option value="all">Все цвета карт</option><option value="W">Белый</option><option value="U">Синий</option><option value="B">Чёрный</option><option value="R">Красный</option><option value="G">Зелёный</option><option value="C">Бесцветный</option><option value="M">Многоцветный</option></select><select id="identityfilter" aria-label="Цветовая идентичность для Commander"><option value="all">Любая цветовая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select><select id="typefilter"><option value="all">Все типы</option><option>Creature</option><option>Land</option><option>Artifact</option><option>Enchantment</option><option value="Instant">Мгновенное заклинание</option><option value="Sorcery">Волшебство</option><option>Planeswalker</option><option>Battle</option></select><select id="rarityfilter"><option value="all">Все редкости</option><option value="common">common</option><option value="uncommon">uncommon</option><option value="rare">rare</option><option value="mythic">mythic</option></select><select id="mode" aria-label="Вид изображений в каталоге"><option value="normal">Полные карты</option><option value="art_crop">Только арты</option></select></div><input id="backupfile" type="file" accept=".json" hidden><input id="csv" type="file" accept=".csv" hidden></div></section><div class="valuation-wrap"><div id="valuation" aria-live="polite"></div></div><div class="controls exchange-controls"><label>Курс ₽ / $ <input id="rate" type="number" min="0.01" step="0.0001" value="83.7995" style="min-width:0;width:110px"></label></div><div id="progress" aria-live="polite"></div><small>TopDeck и ручные цены имеют приоритет. Scryfall — зарубежная оценка, не цена продажи в РФ. Курс по умолчанию на 09.12.2026. </small><br><small>Изображения Scryfall загружаются через интернет. Нажми на название для поиска карты.</small></div></header><nav id="detailnav" class="detail-navigation" aria-label="Возврат к просмотру коллекции" hidden><button id="backgallery" type="button">← Назад к галерее</button><span id="detailtitle"></span></nav><main id="grid" aria-label="Карточки коллекции"></main><button class="more" id="more">Показать ещё карты ↓</button><dialog id="editor"><h2 id="edtitle"></h2><button id="edclose">Закрыть</button><p id="edstatus"></p><label>Покрытие <select id="edfinish"><option value="">Обычная</option><option value="*F*">Foil</option><option value="*E*">Etched</option></select></label><label>Количество для изменения <input id="edqty" type="number" min="1" value="1" style="width:80px;min-width:0"></label><div id="edlist" class="editions"></div></dialog></div>
+<dialog id="mfaSetupDialog" aria-labelledby="mfaSetupTitle">
+ <h2 id="mfaSetupTitle">Двухфакторная защита</h2>
+ <p>Открой Google Authenticator, Aegis или другое приложение TOTP и отсканируй код. Сохрани доступ к приложению: при его потере потребуется восстановление через Supabase.</p>
+ <img id="mfaQr" alt="QR-код для двухфакторной аутентификации">
+ <p>Ключ для ручного ввода: <span id="mfaSecret"></span></p>
+ <form id="mfaEnrollForm">
+  <label>Код из приложения<input id="mfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 цифр"></label>
+  <div class="mfa-actions"><button type="submit">Включить 2FA</button><button type="button" id="mfaEnrollCancel">Отмена</button></div>
+ </form>
+ <p id="mfaEnrollStatus" role="status"></p>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js"></script><script src="../card-images.js"></script><script src="../list-search.js"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
 function validCard(c){return c&&typeof c.n==='string'&&c.n.trim()&&typeof c.s==='string'&&c.s.trim()&&typeof c.c==='string'&&c.c.trim()&&['','*F*','*E*'].includes(c.f)&&Number.isSafeInteger(c.q)&&c.q>0;}
 
 function mergeCards(){const m=new Map();for(const c of cards){const k=key(c);if(m.has(k))m.get(k).q+=c.q;else m.set(k,{...c});}cards.splice(0,cards.length,...m.values());}
@@ -353,11 +410,84 @@ $('addcard').onclick=()=>{if(running)return alert('Останови загруз
 $('backup').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='mtg_inventory_backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $('restore').onclick=()=>{if(!running)$('backupfile').click();};$('backupfile').onchange=async()=>{try{if(running)throw Error('Останови загрузку цен');const d=JSON.parse(await $('backupfile').files[0].text());if(d.version!==1||!Array.isArray(d.cards)||!d.cards.every(validCard)||!d.prices||!d.sf)throw Error('Неверный формат');if(!confirm('Заменить коллекцию и цены данными резервной копии?'))return;cards.splice(0,cards.length,...d.cards);for(const k of Object.keys(prices))delete prices[k];for(const k of Object.keys(sf))delete sf[k];Object.assign(prices,d.prices);Object.assign(sf,d.sf);metadata=d.metadata||{};MTG_FILTER_META.seed(cards,metadata);hidePrices=!!d.hidePrices;$('hidevalue').checked=hidePrices;if(Number(d.rate)>0)$('rate').value=d.rate;save();localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf));persistInventory();}catch(e){alert(e.message)}finally{$('backupfile').value='';}};
 const actionMenu=$('actionmenu');actionMenu.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('button').disabled)actionMenu.open=false;});document.addEventListener('click',e=>{if(!actionMenu.contains(e.target))actionMenu.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&actionMenu.open){actionMenu.open=false;actionMenu.querySelector('summary').focus();}});
-function ui(){for(const id of ['logout','publish','privacy','actionmenu'])$(id).hidden=!owner;$('login').hidden=owner;$('rate').disabled=!owner;$('hidevalue').checked=hidePrices;render()}
+function ui(){for(const id of ['logout','publish','privacy','actionmenu','mfaSetup'])$(id).hidden=!owner;$('rate').disabled=!owner;$('hidevalue').checked=hidePrices;render()}
 function snapshot(){return {version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value}}
 function apply(d){if(!d||!Array.isArray(d.cards)||!d.cards.every(validCard))throw Error('Некорректная база');cards.splice(0,cards.length,...d.cards);prices=d.prices||{};sf=d.sf||{};metadata=d.metadata||{};hidePrices=!!d.hidePrices;$('rate').value=d.rate||83.7995;dirty=false;ui()}
 async function load(){const {data,error}=await cloud.from(owner?'collection_private':'collection_public').select('payload,revision').eq('id',1).maybeSingle();if(error)throw error;if(data){revision=data.revision;apply(data.payload)}else if(!owner){cards.splice(0);prices={};sf={};ui()}$('cloudstatus').textContent=data?'Коллекция синхронизирована':'Коллекция ещё не опубликована';}
-$('login').onclick=async()=>{if(!cloud)return alert('Сначала настрой config.js');const email=prompt('Email владельца');if(!email)return;const password=prompt('Пароль');if(!password)return;const {error}=await cloud.auth.signInWithPassword({email,password});if(error)return alert(error.message);await init()};
+
+let mfaEnrollingId=null;
+function showAuthGate(mode,message=''){
+ owner=false;cloudReady=false;
+ $('adminApp').hidden=true;$('authGate').hidden=false;
+ $('adminLoginForm').hidden=mode!=='login';
+ $('mfaForm').hidden=mode!=='mfa';
+ $('deniedInfo').hidden=mode!=='denied';
+ $('authDescription').textContent=mode==='mfa'?'Для доступа к коллекции нужен второй фактор.':mode==='denied'?'Доступ запрещён.':'Панель управления доступна только владельцу коллекции.';
+ $('authStatus').textContent=message;
+}
+function unlockAdmin(){
+ $('authGate').hidden=true;$('adminApp').hidden=false;
+}
+$('adminLoginForm').onsubmit=async e=>{
+ e.preventDefault();const button=$('authLoginButton');
+ if(!cloud)return showAuthGate('login','Не настроено подключение к серверу.');
+ button.disabled=true;$('authStatus').textContent='Проверяем учётную запись…';
+ try{
+  const {error}=await cloud.auth.signInWithPassword({email:$('authEmail').value.trim(),password:$('authPassword').value});
+  $('authPassword').value='';
+  if(error)throw error;
+  await init();
+ }catch(err){showAuthGate('login','Не удалось войти. Проверь почту и пароль.');}
+ finally{button.disabled=false;}
+};
+$('mfaForm').onsubmit=async e=>{
+ e.preventDefault();const button=$('mfaVerifyButton');button.disabled=true;
+ try{
+  const {data,error}=await cloud.auth.mfa.listFactors();if(error)throw error;
+  const factor=data.totp.find(f=>f.status==='verified');
+  if(!factor)throw Error('Не найден подтверждённый второй фактор.');
+  const result=await cloud.auth.mfa.challengeAndVerify({factorId:factor.id,code:$('mfaCode').value.trim()});
+  if(result.error)throw result.error;
+  $('mfaCode').value='';
+  await init();
+ }catch(err){$('authStatus').textContent='Не удалось подтвердить код. Попробуй ещё раз.';}
+ finally{button.disabled=false;}
+};
+async function leaveGate(){if(cloud)await cloud.auth.signOut({scope:'local'});$('mfaCode').value='';showAuthGate('login');}
+$('mfaCancel').onclick=leaveGate;
+$('deniedLogout').onclick=leaveGate;
+$('mfaSetup').onclick=async()=>{
+ if(!owner)return;
+ try{
+  const factors=await cloud.auth.mfa.listFactors();
+  if(factors.error)throw factors.error;
+  if(factors.data.totp.some(f=>f.status==='verified'))return alert('2FA уже подключена. Для управления устройствами используй Supabase Auth.');
+  const {data,error}=await cloud.auth.mfa.enroll({factorType:'totp',friendlyName:'Brondels Archive'});
+  if(error)throw error;
+  mfaEnrollingId=data.id;
+  $('mfaQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data.totp.qr_code);
+  $('mfaSecret').textContent=data.totp.secret;
+  $('mfaEnrollCode').value='';$('mfaEnrollStatus').textContent='';
+  $('mfaSetupDialog').showModal();
+ }catch(err){alert('Не удалось начать подключение 2FA: '+err.message);}
+};
+$('mfaEnrollForm').onsubmit=async e=>{
+ e.preventDefault();if(!mfaEnrollingId)return;
+ try{
+  const {error}=await cloud.auth.mfa.challengeAndVerify({factorId:mfaEnrollingId,code:$('mfaEnrollCode').value.trim()});
+  if(error)throw error;
+  mfaEnrollingId=null;$('mfaSecret').textContent='';$('mfaQr').removeAttribute('src');
+  $('mfaSetupDialog').close();
+  await init();
+  alert('2FA включена. При следующем входе понадобится код из приложения.');
+ }catch(err){$('mfaEnrollStatus').textContent='Проверь код: '+err.message;}
+};
+$('mfaEnrollCancel').onclick=async()=>{
+ $('mfaSetupDialog').close();
+ if(mfaEnrollingId){const id=mfaEnrollingId;mfaEnrollingId=null;await cloud.auth.mfa.unenroll({factorId:id}).catch(()=>{});}
+ $('mfaSecret').textContent='';$('mfaQr').removeAttribute('src');
+};
+
 $('logout').onclick=async()=>{if(dirty&&!confirm('Есть неопубликованные изменения. Выйти?'))return;await cloud.auth.signOut();location.reload()};
 $('hidevalue').onchange=()=>{hidePrices=$('hidevalue').checked;dirty=true};
 $('publish').onclick=async()=>{if(!owner||running)return alert('Дождись загрузки цен');const {error}=await cloud.rpc('publish_collection',{p:snapshot(),expected:revision});if(error)return alert('Не опубликовано: '+error.message);revision++;dirty=false;$('cloudstatus').textContent='Опубликовано '+new Date().toLocaleTimeString();};
@@ -386,5 +516,26 @@ function startAdminMetadataLoad(){
  ).then(()=>{adminMetadataLoading=false;syncMetadataFromCache();render();$('progress').textContent='Характеристики карт загружены. Нажми «Опубликовать изменения», чтобы они были доступны друзьям.';})
  .catch(e=>{adminMetadataLoading=false;$('progress').textContent='Не удалось загрузить характеристики: '+e.message;});
 }
-async function init(){try{const cfg=window.MTG_CONFIG;if(!cfg?.url||!cfg?.key){owner=true;ui();$('publish').hidden=true;$('logout').hidden=true;$('cloudstatus').textContent='Локальный режим: настрой config.js для публикации';return;}cloud=cloud||supabase.createClient(cfg.url,cfg.key);const {data}=await cloud.auth.getSession();owner=false;if(data.session?.user){const ownership=await cloud.rpc('is_collection_owner');if(ownership.error)throw ownership.error;owner=ownership.data===true;}ui();await load();cloudReady=true;if(owner)startAdminMetadataLoad();}catch(e){$('cloudstatus').textContent='Ошибка подключения: '+e.message;}}
-setInterval(()=>{if(cloudReady&&!owner)load().catch(()=>{});},30000);window.addEventListener('beforeunload',e=>{if(owner&&dirty&&cloudReady){e.preventDefault();e.returnValue=''}});init();</script></html>
+async function init(){
+ try{
+  const cfg=window.MTG_CONFIG;
+  if(!cfg?.url||!cfg?.key)throw Error('Нет настроек Supabase.');
+  cloud=cloud||supabase.createClient(cfg.url,cfg.key);
+  const {data:account,error:authError}=await cloud.auth.getUser();
+  if(authError&&!account?.user){showAuthGate('login');return;}
+  if(!account?.user){showAuthGate('login');return;}
+  const {data:factors,error:factorsError}=await cloud.auth.mfa.listFactors();
+  if(factorsError)throw factorsError;
+  if(factors.totp.some(f=>f.status==='verified')){
+   const {data:level,error:levelError}=await cloud.auth.mfa.getAuthenticatorAssuranceLevel();
+   if(levelError)throw levelError;
+   if(level.currentLevel!=='aal2'){showAuthGate('mfa');return;}
+  }
+  const ownership=await cloud.rpc('is_collection_owner');
+  if(ownership.error)throw ownership.error;
+  if(ownership.data!==true){showAuthGate('denied');return;}
+  owner=true;ui();
+  await load();cloudReady=true;unlockAdmin();startAdminMetadataLoad();
+ }catch(err){showAuthGate('login','Ошибка проверки доступа: '+(err?.message||'Соединение недоступно'));}
+}
+window.addEventListener('beforeunload',e=>{if(owner&&dirty&&cloudReady){e.preventDefault();e.returnValue=''}});init();</script></html>
