@@ -231,6 +231,18 @@ dialog{overscroll-behavior:contain}
 .filters-panel .edition-control .edition-options .edition-option[aria-pressed=true] .edition-count{color:#e5c998}
 @media(max-width:900px){.filters-panel .edition-control>.edition-panel{left:auto;right:0}}
 
+
+/* Reset action belongs in the filter heading, outside the option grid. */
+.filters-panel>.panel-top{flex-wrap:wrap;align-items:center}
+.filters-panel>.panel-top>.reset-filters{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ margin:0 0 0 auto;min-height:34px;width:auto;max-width:100%;
+ padding:7px 12px;border:1px solid #5f6b78;border-radius:8px;
+ background:#242b33;color:#cbd4df;font-size:12px;font-weight:700;
+ line-height:1.2;white-space:nowrap;cursor:pointer
+}
+.filters-panel>.panel-top>.reset-filters:hover{border-color:#d6b77a;color:#f5dcad;background:#302d2a}
+@media(max-width:380px){.filters-panel>.panel-top>.reset-filters{font-size:11px;padding:7px 9px}}
 </style>
 </head>
 <body class="mode-catalog">
@@ -252,7 +264,7 @@ dialog{overscroll-behavior:contain}
 <input class="search" id="search" type="search" placeholder="Название, издание или номер карты…" aria-label="Поиск карт">
 <div id="listSearchArea" hidden><label class="list-hint" for="listText">Вставь названия по одному на строку (можно с количеством и кодом издания, как в Moxfield)</label><textarea id="listText" rows="5" spellcheck="false" placeholder="1 Sol Ring (CMM) 396&#10;4 Swords to Plowshares&#10;1 Atraxa, Praetors' Voice"></textarea><div id="listFeedback" class="list-feedback" aria-live="polite"></div></div>
 </section>
-<section class="filters-panel" aria-label="Фильтры"><div class="panel-top"><span class="panel-label">ФИЛЬТРЫ И СОРТИРОВКА</span><span class="panel-help">Уточни результаты поиска</span></div>
+<section class="filters-panel" aria-label="Фильтры"><div class="panel-top"><span class="panel-label">ФИЛЬТРЫ И СОРТИРОВКА</span><button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button></div>
 <div class="controls">
 <select id="sort" aria-label="Сортировка"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option></select>
 
@@ -266,7 +278,7 @@ dialog{overscroll-behavior:contain}
 </div>
 </div>
 <select id="color" aria-label="Цвет карты"><option value="all">Все цвета</option><option value="W">⚪ Белый</option><option value="U">🔵 Синий</option><option value="B">⚫ Чёрный</option><option value="R">🔴 Красный</option><option value="G">🟢 Зелёный</option><option value="M">Многоцветные</option><option value="C">Бесцветные</option></select>
-<button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button><div class="advanced-inner" id="advancedContent">
+<div class="advanced-inner" id="advancedContent">
 <select id="identity" aria-label="Цветовая идентичность для Commander"><option value="all">Любая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select>
 <select id="type" aria-label="Тип карты"><option value="all">Все типы</option><option value="Creature">Существа</option><option value="Land">Земли</option><option value="Instant">Мгновенное заклинание</option><option value="Sorcery">Волшебство</option><option value="Artifact">Артефакты</option><option value="Enchantment">Чары</option><option value="Planeswalker">Плейнсволкеры</option><option value="Battle">Битвы</option></select>
 <select id="rarity" aria-label="Редкость"><option value="all">Любая редкость</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="mythic">Мифическая</option></select>
