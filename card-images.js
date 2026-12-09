@@ -1,118 +1,90 @@
-/* Brondels' Archive: lazy card art with dedicated public Supabase Storage cache.
-   All exact print images are fetched and cached server-side. Scryfall is the fallback.
-   No private pricing or unpublished inventory is ever sent to the cache. */
+/* Card artwork loader v9.
+   Use native image lazy loading: assign src immediately, even before a card
+   is attached to the document. No IntersectionObserver or custom image queue
+   can strand visible cards without a URL. Cache is the primary source. */
 (function(){
 "use strict";
-const BASE_ACTIVE=4;
-const BASE_GAP_MS=300;
-const queue=[];
-let active=0, lastStart=0, draining=false, directFailures=0, proxyFailures=0, networkPressure=0;
-const loaded=new WeakMap();
-let watcher=null;
-function exactUrl(c,kind,back){
- return 'https://api.scryfall.com/cards/'+encodeURIComponent(String(c.s).toLowerCase())+'/'+encodeURIComponent(String(c.c))+'?format=image&version='+kind+(back?'&face=back':'');
+const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
+const current=new WeakMap();
+let sequence=0;
+let lastFallback=0;
+let fallbackFailures=0;
+let fallbackBlockedUntil=0;
+function exactUrl(c,kind="normal",back=false){
+ const set=encodeURIComponent(String(c.s||"").toLowerCase());
+ const number=encodeURIComponent(String(c.c||""));
+ return "https://api.scryfall.com/cards/"+set+"/"+number+"?format=image&version="+(kind==="art_crop"?"art_crop":"normal")+(back?"&face=back":"");
+}
+function cachedUrl(c,kind="normal",back=false){
+ const params=new URLSearchParams({
+  s:String(c.s||"").toLowerCase(),
+  c:String(c.c||""),
+  v:kind==="art_crop"?"art_crop":"normal"
+ });
+ if(back)params.set("b","1");
+ return BASE+"?"+params.toString();
 }
 function proxyUrl(url){
- // Kept for API compatibility: the independent image cache accepts set and collector IDs.
- const found=/\/cards\/([^/?]+)\/([^/?]+)/.exec(url);
- if(!found)return url;
- return 'https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art?s='+encodeURIComponent(found[1])+'&c='+encodeURIComponent(found[2])+'&v='+(url.includes('version=art_crop')?'art_crop':'normal')+(url.includes('face=back')?'&b=1':'');
-}
-function namedUrl(c,kind,back){
- const full=String(c.n||'').trim();
- const first=full.split(/\s*\/\/\s*/)[0].trim();
- return 'https://api.scryfall.com/cards/named?exact='+encodeURIComponent(first)+'&format=image&version='+kind+(back?'&face=back':'');
+ try {
+  const match=new URL(url).pathname.match(/^\/cards\/([^/]+)\/([^/]+)$/);
+  if(!match)return url;
+  return cachedUrl({s:decodeURIComponent(match[1]),c:decodeURIComponent(match[2])},
+   new URL(url).searchParams.get("version")||"normal",
+   new URL(url).searchParams.get("face")==="back");
+ }catch{return url;}
 }
 function missingArt(){
- const text='<svg xmlns="http://www.w3.org/2000/svg" width="480" height="670" viewBox="0 0 480 670"><rect width="480" height="670" rx="22" fill="#141b25"/><rect x="17" y="17" width="446" height="636" rx="20" fill="none" stroke="#6b5b40" stroke-width="2"/><path d="M206 260L240 225 274 260 240 295Z" fill="#c6a86e"/><text x="240" y="341" font-family="Arial,sans-serif" font-size="21" fill="#e1cfad" text-anchor="middle">Иллюстрация</text><text x="240" y="371" font-family="Arial,sans-serif" font-size="21" fill="#e1cfad" text-anchor="middle">недоступна</text></svg>';
- return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="480" height="670" viewBox="0 0 480 670"><rect width="480" height="670" fill="#141b25"/><rect x="15" y="15" width="450" height="640" rx="18" fill="none" stroke="#84704d" stroke-width="2"/><text x="240" y="325" font-family="Arial,sans-serif" font-size="21" fill="#e1cfad" text-anchor="middle">Изображение</text><text x="240" y="357" font-family="Arial,sans-serif" font-size="21" fill="#e1cfad" text-anchor="middle">недоступно</text></svg>';
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
 }
-function options(c,kind,back){
- const direct=exactUrl(c,kind,back);
- const cached=proxyUrl(direct);
- // Supabase is also the collection's existing data host; it caches exact printings.
- // A direct Scryfall URL is the final fallback if the cache cannot serve the image.
- return [{url:cached,kind:'cache'},{url:direct,kind:'direct'}];
-}
-function release(job){
- if(job.released)return;
- job.released=true;
- if(job.inflight)active=Math.max(0,active-1);
- schedule();
-}
-function schedule(){
- if(draining)return;
- draining=true;
- const elapsed=Date.now()-lastStart;
- const delay=Math.max(0,BASE_GAP_MS+networkPressure*250-elapsed);
- setTimeout(()=>{
-  draining=false;
-  if(active>=Math.max(2,BASE_ACTIVE-Math.min(2,networkPressure))||!queue.length)return;
-  const job=queue.shift();
-  if(job.cancelled){schedule();return;}
-  active++;job.inflight=true;lastStart=Date.now();
-  attempt(job);
-  if(queue.length)schedule();
- },delay);
-}
-function attempt(job){
- if(job.cancelled){release(job);return;}
- const img=job.img,choice=job.candidates[job.index];
- const token=++job.tryToken;
- const timeout=()=>{if(loaded.get(img)===job&&!job.released&&!job.cancelled&&job.tryToken===token&&img.onerror)img.onerror();};
- setTimeout(timeout,choice.kind==='direct'?6500:13000);
- img.dataset.fallback=job.index?'true':'false';
- img.title=job.label+(job.index?' — резервный источник':'');
+const unavailable=missingArt();
+function set(img,c,version="normal",back=false){
+ const token=++sequence;
+ current.set(img,token);
+ const label=String(c.n||"Карта")+" ("+String(c.s||"").toUpperCase()+" #"+String(c.c||"")+")";
+ const primary=cachedUrl(c,version,back);
+ const backup=exactUrl(c,version,back);
+ let stage=0;
+ img.alt=label;
+ img.title=label;
+ img.loading="lazy";
+ img.decoding="async";
+ img.dataset.fallback="false";
+ function unavailableImage(){
+  if(current.get(img)!==token)return;
+  img.onload=null;
+  img.onerror=null;
+  img.dataset.fallback="unavailable";
+  img.title=label+" — изображение недоступно";
+  img.src=unavailable;
+ }
+ img.onload=()=>{
+  if(current.get(img)!==token)return;
+  img.title=label+(stage===1?" — резервное изображение":"");
+  if(stage===1){fallbackFailures=Math.max(0,fallbackFailures-1);}
+ };
  img.onerror=()=>{
-  if(loaded.get(img)!==job||job.cancelled)return;
-  if(choice.kind==='direct')directFailures++;
-  if(choice.kind==='cache')proxyFailures++;
-  networkPressure=Math.min(3,networkPressure+1);
-  job.index++;
-  if(job.index<job.candidates.length){
-   // A broken image host should not generate instant retries across all cards.
-   setTimeout(()=>attempt(job),Math.min(2500,400*job.index));
+  if(current.get(img)!==token)return;
+  if(stage!==0){
+   fallbackFailures++;
+   if(fallbackFailures>=3)fallbackBlockedUntil=Date.now()+60000;
+   unavailableImage();
    return;
   }
-  img.onerror=null;
-  img.dataset.fallback='unavailable';
-  img.title='Не удалось загрузить изображение';
-  img.src=missingArt();
-  release(job);
+  stage=1;
+  img.dataset.fallback="true";
+  if(Date.now()<fallbackBlockedUntil){unavailableImage();return;}
+  // Stagger emergency requests to the Scryfall API to avoid a 429 burst.
+  const start=Math.max(Date.now(),lastFallback+550);
+  lastFallback=start;
+  setTimeout(()=>{
+   if(current.get(img)!==token)return;
+   img.src=backup;
+  },Math.max(0,start-Date.now()));
  };
- img.onload=()=>{
-  if(loaded.get(img)!==job||job.cancelled)return;
-  if(job.index)img.title=job.label+' — загружено через резервный источник';
-  networkPressure=Math.max(0,networkPressure-1);
-  release(job);
- };
- img.src=choice.url;
+ // This assignment is intentional: it must happen immediately, not in an
+ // IntersectionObserver callback. The browser handles offscreen laziness.
+ img.src=primary;
 }
-function enqueue(job){
- if(job.cancelled||job.started)return;
- job.started=true;
- queue.push(job);schedule();
-}
-function set(img,c,version='normal',back=false){
- const previous=loaded.get(img);
- if(previous){previous.cancelled=true;release(previous);}
- img.loading='lazy';img.decoding='async';img.style.opacity='';
- const label=String(c.n)+' ('+String(c.s)+' #'+String(c.c)+')';
- img.alt=label;img.title=label;
- img.onerror=null;img.onload=null;
- img.removeAttribute('src');
- const job={img,label,candidates:options(c,version,back),index:0,tryToken:0,cancelled:false,started:false,released:false};
- loaded.set(img,job);
- if(typeof IntersectionObserver==='undefined'){enqueue(job);return;}
- if(!watcher)watcher=new IntersectionObserver(entries=>{
-  for(const entry of entries){
-   if(!entry.isIntersecting)continue;
-   watcher.unobserve(entry.target);
-   const item=loaded.get(entry.target);
-   if(item)enqueue(item);
-  }
- },{rootMargin:'500px 0px'});
- watcher.observe(img);
-}
-window.MTG_CARD_IMAGES={set,exactUrl,proxyUrl};
+window.MTG_CARD_IMAGES={set,exactUrl,proxyUrl,cachedUrl};
 })();
