@@ -325,7 +325,7 @@ const url=cfg.url+'/rest/v1/collection_public?select=payload%2Crevision&id=eq.1'
 const res=await fetch(url,{headers:{'apikey':cfg.key,'Accept':'application/json'},cache:'no-store'});
 if(!res.ok)throw new Error('Ошибка подключения ('+res.status+')');
 const rows=await res.json();const data=rows[0];if(!data||!data.payload||!Array.isArray(data.payload.cards))throw new Error('Коллекция пока не опубликована');
-if(data.revision!==app.revision){app.revision=data.revision;app.cards=data.payload.cards;app.metadata=data.payload.metadata||{};MTG_FILTER_META.seed(app.cards,app.metadata);updateStats();fillSets();render();startMetadataLoad();}
+if(data.revision!==app.revision){app.revision=data.revision;app.cards=data.payload.cards;app.metadata=data.payload.metadata||{};MTG_FILTER_META.seed(app.cards,app.metadata);updateStats();fillSets();render();}
 setStatus('Коллекция синхронизирована · '+app.cards.length.toLocaleString('ru-RU')+' позиций');
 }catch(e){setStatus(e.message,true);}
 }
@@ -333,7 +333,8 @@ setStatus('Коллекция синхронизирована · '+app.cards.le
 let metaLoading=false;
 function metadataFilterActive(){return ['color','identity','type','rarity'].some(id=>byId(id).value!=='all');}
 function startMetadataLoad(){
- if(metaLoading||!app.cards.length||!MTG_FILTER_META.missing(app.cards,app.metadata).length)return;
+ // Characteristics are optional; do not hammer Scryfall for every visitor.
+ if(!metadataFilterActive()||metaLoading||!app.cards.length||!MTG_FILTER_META.missing(app.cards,app.metadata).length)return;
  metaLoading=true;
  MTG_FILTER_META.ensure(app.cards,app.metadata,
   message=>setStatus(message),
