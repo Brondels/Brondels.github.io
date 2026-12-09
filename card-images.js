@@ -9,7 +9,6 @@ const MAX_ACTIVE=2;
 const START_GAP_MS=650;
 const queue=[];
 let active=0, lastStart=0, draining=false, directFailures=0, proxyFailures=0;
-const observed=new WeakSet();
 const loaded=new WeakMap();
 let watcher=null;
 function exactUrl(c,kind,back){
@@ -37,7 +36,7 @@ function options(c,kind,back){
 function release(job){
  if(job.released)return;
  job.released=true;
- active=Math.max(0,active-1);
+ if(job.inflight)active=Math.max(0,active-1);
  schedule();
 }
 function schedule(){
@@ -50,7 +49,7 @@ function schedule(){
   if(active>=MAX_ACTIVE||!queue.length)return;
   const job=queue.shift();
   if(job.cancelled){schedule();return;}
-  active++;lastStart=Date.now();
+  active++;job.inflight=true;lastStart=Date.now();
   attempt(job);
   if(queue.length)schedule();
  },delay);
@@ -108,7 +107,6 @@ function set(img,c,version='normal',back=false){
   }
  },{rootMargin:'500px 0px'});
  watcher.observe(img);
- observed.add(img);
 }
 window.MTG_CARD_IMAGES={set,exactUrl,proxyUrl};
 })();
