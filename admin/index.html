@@ -1,0 +1,386 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Управление коллекцией — Brondels’ Archive</title><style>*{box-sizing:border-box}body{margin:0;background:#11151c;color:#e8edf5;font:15px system-ui}header{position:static;background:#181e28f5;padding:20px;z-index:2;border-bottom:1px solid #394251}h1{margin:0 0 8px;font-size:26px} .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}input,select,button{background:#242d3b;color:inherit;border:1px solid #465267;border-radius:8px;padding:10px;font:inherit}input{flex:1;min-width:180px}button{cursor:pointer}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;padding:20px;max-width:1800px;margin:auto}article{background:#1b222e;border:1px solid #303b4b;border-radius:12px;padding:10px;overflow:hidden}img{width:100%;aspect-ratio:5/7;object-fit:contain;background:#10141a;border-radius:8px;display:block}body.art img{aspect-ratio:1.35}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}h2{font-size:14px;margin:9px 0 5px}small{color:#aab8ca} .more{display:block;margin:0 auto 30px} .foil{color:#e6c77e}.price{display:flex;gap:6px;align-items:center;margin-top:8px}.price input{min-width:0;width:85px;padding:6px}.market{display:block;color:#a8c9ff;margin-top:8px;font-size:13px}dialog{background:#1b222e;color:#e8edf5;border:1px solid #465267;border-radius:12px;width:min(760px,94vw);max-height:85vh}dialog::backdrop{background:#000a}.editions{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.editions button{padding:7px;text-align:left}.editions img{margin-bottom:6px}.editprint{margin-top:8px;width:100%;font-size:12px}.group-slot{min-width:0;background:#1a222e;border:1px solid #344050;border-radius:10px;padding:8px}.group-slot article{border:0;padding:4px;background:transparent;min-width:0}.group-slot details{margin-top:8px;border-top:1px solid #344050;padding-top:8px}.group-slot summary{cursor:pointer;color:#a8c9f5;font-size:13px}.group-head{font-weight:bold;font-size:13px;margin:0 0 6px}.group-slot details article{margin-top:8px;border-top:1px solid #344050}.action-menu{position:relative;align-self:stretch}.action-menu>summary{list-style:none;cursor:pointer;background:#242d3b;border:1px solid #465267;border-radius:8px;padding:10px 14px;white-space:nowrap}.action-menu>summary::-webkit-details-marker{display:none}.action-menu>summary::after{content:" ▾"}.action-menu[open]>summary::after{content:" ▴"}.action-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:min(280px,85vw);padding:7px;background:#242d3b;border:1px solid #465267;border-radius:10px;box-shadow:0 10px 28px #0008;display:grid;gap:4px}.action-panel button{text-align:left;width:100%;border:0;background:transparent;padding:9px}.action-panel button:hover:not(:disabled){background:#39465a}.action-panel button:disabled{opacity:.45;cursor:default}.action-label{font-size:11px;color:#aab8ca;padding:8px 9px 2px;border-top:1px solid #465267}.controls input[hidden]{display:none}@media(max-width:600px){.action-panel{right:auto;left:0}}[hidden]{display:none!important}@media(max-width:600px){main{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px}header{padding:12px}.controls>*{max-width:100%}.group-slot{padding:5px}}
+/* Premium Dark MTG redesign v2 — only presentation */
+:root{color-scheme:dark;--accent:#d9bd82;--gold:#eddbb5;--muted:#9aa8b8}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse 75% 340px at 48% -125px,#3c3526 0%,transparent 100%),linear-gradient(180deg,#0e1219 0%,#0b0e13 420px);color:#eef0f4;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+button,select,input{font:inherit}
+button,select,.action-menu>summary{transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:active{transform:translateY(1px)}
+header{padding:0 0 25px;background:transparent;border-bottom:1px solid #252b35}
+.hero-shell{background:linear-gradient(115deg,#28251f,#161c25 54%,#101721);border-bottom:1px solid #37332c;padding:30px max(24px,calc((100vw - 1640px)/2)) 22px}
+.hero-top{display:flex;align-items:end;justify-content:space-between;gap:24px}
+.eyebrow,.section-eyebrow{font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--accent)}
+h1{font-size:clamp(29px,3vw,43px);line-height:1.13;font-weight:760;letter-spacing:-.042em;margin:12px 0}
+h1 span{color:var(--gold)}
+.hero-desc{margin:0;color:#aab1bb;font-size:13px;max-width:570px}
+.hero-right{padding:15px 20px;min-width:215px;border:1px solid #554b39;background:#10141a88;border-radius:14px;text-align:right}
+.hero-stat-label{color:var(--accent);font-size:10px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px;font-weight:800}
+#stats{font-size:13px;font-weight:650;color:#f5eee2;font-variant-numeric:tabular-nums;line-height:1.6}
+.owner-toolbar{margin-top:24px;padding-top:16px;border-top:1px solid #edcf9f22;align-items:center}
+.owner-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#acabb0;font-weight:700;margin-right:auto}
+.owner-toolbar button{min-height:39px}
+#publish{background:linear-gradient(#e0c58f,#b99660);color:#1b1712;border-color:#e4c793;font-weight:800;box-shadow:0 2px 14px #b58b4022}
+#login{border-color:#917954;color:#f0d7a5;background:#2c2a28}
+#cloudstatus{font-size:12px;color:#a4bcaa;padding:5px 0}
+#cloudstatus:before{content:"●";color:#78bca0;font-size:8px;margin-right:8px}
+#privacy{display:inline-flex;align-items:center;gap:5px;color:#abb5c4;font-size:12px}
+#privacy input{min-width:0;flex:0 0 auto;accent-color:#c5a669}
+.filter-shell{max-width:1690px;margin:0 auto;padding:24px 24px 0}
+.filter-heading{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:15px}
+.filter-heading h2{font-size:21px;line-height:1.2;letter-spacing:-.02em;margin:6px 0 0}
+.filter-hint{font-size:12px;color:#909dac}
+.filter-controls{margin-top:0;gap:8px;align-items:stretch}
+.filter-controls input,.filter-controls select,.filter-controls .action-menu>summary{height:42px}
+.filter-controls select{flex:0 1 auto;min-width:115px;max-width:220px}
+.search-wrap{flex:1 1 270px;min-width:210px;position:relative}
+.search-wrap input{width:100%;min-width:0;padding:10px 12px 10px 40px}
+.search-glyph{position:absolute;left:13px;top:3px;font-size:25px;color:#b5a080;pointer-events:none}
+input,select,button,.action-menu>summary{background:#202734;border:1px solid #3c4656;border-radius:9px;color:#e8edf5;padding:9px 12px}
+input::placeholder{color:#7d899a}
+input:hover,select:hover,button:hover:not(:disabled),.action-menu>summary:hover{border-color:#9c845e;background:#293243}
+.filter-controls select{appearance:none;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,#b5a3 50%),linear-gradient(135deg,#b5a3 50%,transparent 50%);background-position:calc(100% - 13px) 18px,calc(100% - 8px) 18px;background-size:5px 5px;background-repeat:no-repeat}
+.action-menu{flex:0 0 auto}
+.action-menu>summary{display:flex;align-items:center;min-height:42px;border-color:#8c7855;color:#e7ce9e;font-weight:700}
+.action-panel{background:#222a36;border:1px solid #5b5145;border-radius:14px;box-shadow:0 22px 65px #000b;padding:9px;min-width:260px}
+.action-panel button{height:auto;min-height:37px}
+.action-panel button:hover:not(:disabled){background:#374152}
+.action-label{color:#cdb480;border-top-color:#424b55;font-weight:700}
+.valuation-wrap{display:flex;align-items:center;gap:10px;margin-top:18px;border:1px solid #413c2e;background:linear-gradient(90deg,#93733f22,#171d2711);border-radius:10px;padding:12px 16px}
+.valuation-icon{font-size:19px;color:var(--accent)}
+#valuation{font-size:13px;font-weight:600;line-height:1.5;color:#e1e4e6}
+.exchange-controls{margin-top:12px;align-items:center}
+.exchange-controls label{font-size:12px;color:#aeb8c7;display:flex;align-items:center;gap:8px}
+.exchange-controls input{height:34px;width:98px!important;padding:5px 10px;font-variant-numeric:tabular-nums}
+#progress{color:#c4cbd7;margin:8px 0;font-size:12px}
+.filter-shell>small{color:#8190a0;font-size:11px;line-height:1.8}
+main{max-width:1690px;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:17px;padding:26px 24px 18px}
+.group-slot{background:linear-gradient(165deg,#1d2531,#171d26 80%);border:1px solid #343d4c;border-radius:14px;padding:11px;min-width:0;box-shadow:0 3px 14px #0002;transition:transform .18s,box-shadow .18s,border-color .18s;display:flex;flex-direction:column;align-self:start}
+.group-slot:hover{border-color:#76694c;box-shadow:0 12px 32px #0006;transform:translateY(-2px)}
+.group-head{font-size:11px;line-height:1.4;min-height:31px;color:#e6c997;background:#302d27;border:1px solid #534937;border-radius:7px;padding:7px 8px;margin:0 0 11px;font-variant-numeric:tabular-nums}
+.group-slot article{padding:0;background:transparent;overflow:visible}
+.group-slot article>img{width:100%;height:auto;aspect-ratio:5/7;object-fit:contain;background:#0d1117;border-radius:9px;box-shadow:0 3px 12px #0008}
+body.art .group-slot article>img{aspect-ratio:1.35;object-fit:cover}
+.group-slot article>h2{font-size:13px;line-height:1.4;font-weight:760;letter-spacing:-.01em;min-height:36px;margin:11px 0 5px;overflow-wrap:anywhere}
+.group-slot article>h2 a:hover{color:var(--gold)}
+.group-slot article>small{display:inline-block;font-size:11px;color:#9fadc0;line-height:1.6}
+.group-slot article>small.foil{color:#e0c38b}
+.group-slot article button,.group-slot article select{font-size:11px;padding:7px 9px;border-radius:7px}
+.group-slot article select{width:100%;margin-top:7px}
+.group-slot article .editprint{margin-top:9px}
+.group-slot article .price{margin-top:9px;flex-wrap:wrap;font-size:11px}
+.group-slot article .price input{height:32px}
+.group-slot article .market{margin-top:7px;color:#a1bfe6;font-size:11px}
+.group-slot details{margin-top:auto;border-color:#384150;padding-top:10px}
+.group-slot summary{font-size:11px;line-height:1.5;color:#d7bd85;padding:3px 0}
+.group-slot details article{margin-top:13px;padding-top:13px;border-color:#394252}
+.group-slot details article>h2{min-height:0}
+#more{display:block;margin:10px auto 38px;min-width:180px;background:#282c32;border-color:#776747;color:#eed29b;padding:12px 22px;font-weight:700}
+dialog{background:linear-gradient(155deg,#222b39,#151b24);border:1px solid #62563d;border-radius:18px;box-shadow:0 24px 95px #000c;padding:22px}
+dialog h2{font-size:20px;letter-spacing:-.02em}
+dialog::backdrop{background:#030509c7;backdrop-filter:blur(4px)}
+.editions{gap:12px}.editions button{border:1px solid #3b4656}
+.editions button:hover{border-color:var(--accent);background:#30394a}
+@media(min-width:1450px){main{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:1050px){.hero-shell{padding:25px 22px 20px}.filter-shell{padding:22px 18px 0}.hero-right{min-width:180px}.filter-controls select{flex:1 1 140px;max-width:none}.search-wrap{flex-basis:100%}main{padding:22px 18px;gap:12px;grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}
+@media(max-width:650px){.hero-shell{padding:21px 14px 16px}.hero-top{display:block}.hero-right{margin-top:16px;text-align:left;padding:10px 14px;min-width:0}.hero-desc{font-size:12px}.owner-toolbar{margin-top:14px;gap:8px}.owner-label{width:100%}.owner-toolbar button{flex:1 1 auto}.filter-shell{padding:21px 12px 0}.filter-heading{display:block}.filter-hint{display:block;margin-top:5px}.filter-controls{gap:7px}.filter-controls select{flex:1 1 calc(50% - 8px);min-width:0;max-width:none;font-size:12px}.search-wrap{flex-basis:100%;min-width:0}.action-menu{flex:1 1 calc(50% - 8px)}.action-menu>summary{justify-content:center}.action-panel{left:auto;right:0}.valuation-wrap{padding:12px;align-items:start}.exchange-controls{margin-top:10px}main{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:15px 9px}.group-slot{padding:7px;border-radius:11px}.group-head{font-size:10px;padding:6px;min-height:38px;margin-bottom:8px}.group-slot article>h2{font-size:12px;min-height:36px}.group-slot article>small,.group-slot article .market{font-size:10px}.group-slot article button{font-size:10px}dialog{padding:15px}}
+@media(max-width:355px){.filter-controls select{flex-basis:100%}.group-slot{padding:5px}.group-head{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Brondels Archive — design v3 */
+.hero-shell{padding-top:17px;padding-bottom:13px}
+.hero-top{align-items:center}
+.eyebrow{font-size:9px}
+h1{font-size:clamp(27px,2.4vw,36px);margin:7px 0}
+.hero-desc{font-size:12px}
+.hero-right{padding:10px 14px;min-width:215px}
+.owner-toolbar{margin-top:13px;padding-top:11px;gap:8px}
+.owner-toolbar button{min-height:34px;padding:7px 12px}
+.filter-shell{padding-top:16px}
+.filter-heading{align-items:center;margin-bottom:12px}
+.filter-heading h2{margin-top:4px;font-size:19px}
+.view-switch{display:inline-flex;gap:3px;padding:3px;background:#1a222d;border:1px solid #3b4656;border-radius:11px}
+.view-switch button{border:0;background:transparent;color:#9facc0;white-space:nowrap;font-size:12px;font-weight:700;min-height:35px;padding:7px 13px}
+.view-switch button[aria-pressed="true"]{background:#a6895a;color:#151618;box-shadow:0 2px 9px #0005}
+.view-switch button:hover:not([aria-pressed="true"]){background:#2d3747;color:#e9dfc9}
+.filter-controls{align-items:flex-start}
+.search-wrap{flex:1 1 400px}
+.filter-controls>select{flex:0 1 165px;min-width:130px}
+.advanced-filters{flex:0 1 auto;min-width:180px;position:relative}
+.advanced-filters>summary{list-style:none;cursor:pointer;background:#202734;color:#e6d6b3;font-weight:650;border:1px solid #6c614e;border-radius:9px;padding:10px 12px;min-height:42px}
+.advanced-filters>summary::-webkit-details-marker{display:none}
+.advanced-filters>summary span{margin-left:7px}
+.advanced-filter-content{display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin-top:8px;border:1px solid #3c4656;border-radius:11px;background:#1a222e}
+.advanced-filter-content select{flex:1 1 145px;min-width:110px;max-width:none;height:40px}
+.action-menu{align-self:flex-start}
+.valuation-wrap{margin-top:13px;padding:0;border-color:#393c3e;background:linear-gradient(115deg,#231f1b,#191f28 70%);overflow:hidden}
+#valuation{display:grid;grid-template-columns:minmax(210px,1.25fr) minmax(320px,2fr);align-items:center;gap:10px 22px;width:100%;padding:14px 18px;font-size:13px;font-weight:400}
+.valuation-primary{display:flex;flex-direction:column;gap:1px}
+.valuation-title{font-size:10px;font-weight:750;letter-spacing:.11em;text-transform:uppercase;color:#bfa271}
+.valuation-number{font-size:clamp(20px,2.2vw,29px);line-height:1.3;letter-spacing:-.03em;color:#f1d9a8;font-weight:800;font-variant-numeric:tabular-nums}
+.valuation-metrics{display:flex;gap:0;justify-content:space-around;align-items:center}
+.valuation-metric{display:flex;flex-direction:column;padding:2px 14px;border-left:1px solid #494036;gap:2px;white-space:nowrap}
+.valuation-metric strong{font-size:16px;line-height:1.3;color:#f2eee6;font-weight:760;font-variant-numeric:tabular-nums}
+.valuation-metric span{font-size:10px;color:#99a5b5}
+.valuation-note{grid-column:1/-1;color:#8392a4;font-size:10px;margin-top:-3px}
+.exchange-controls{margin-top:7px}
+.filter-shell>small{font-size:10px;line-height:1.7}
+body.gallery main{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px}
+body.gallery .group-slot{padding:8px;overflow:hidden}
+body.gallery .group-slot article>img{aspect-ratio:1.36;object-fit:cover;height:auto;border-radius:9px;display:block}
+body.gallery .group-head{font-size:10px;background:transparent;border:0;color:#d4be91;padding:2px 3px;min-height:0;margin:0 0 6px}
+body.gallery .group-slot article>h2{font-size:13px;min-height:0;margin:8px 3px 4px;line-height:1.4}
+body.gallery .group-slot article>small,
+body.gallery .group-slot article>select,
+body.gallery .group-slot article>.editprint,
+body.gallery .group-slot article>div:not(.gallery-keep),
+body.gallery .group-slot article>.market,
+body.gallery .group-slot article>br,
+body.gallery .group-slot article>button:not(.gallery-peek),
+body.gallery .group-slot>details{display:none!important}
+.gallery-peek{display:none}
+body.gallery .gallery-peek{display:block;width:100%;margin-top:6px;padding:7px 8px;background:#282c32;border:1px solid #62563f;color:#dfc898;font-size:11px;font-weight:700}
+body.gallery .group-slot:hover .gallery-peek{background:#3a3328;border-color:#c1a06e}
+body:not(.gallery) .gallery-peek{display:none}
+body:not(.gallery) .group-slot{align-self:start}
+@media(min-width:1450px){body.gallery main{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:1100px){#valuation{grid-template-columns:1fr}.valuation-metrics{justify-content:flex-start}.valuation-metric:first-child{border-left:0;padding-left:0}body.gallery main{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+@media(max-width:700px){.hero-shell{padding:16px 13px}.hero-right{margin-top:10px}.owner-toolbar{margin-top:11px}.filter-shell{padding:15px 11px 0}.filter-heading{gap:9px}.filter-heading h2{font-size:17px}.view-switch button{font-size:11px;padding:6px 9px;min-height:32px}.filter-controls>select{flex:1 1 calc(50% - 5px);min-width:0}.advanced-filters{flex:1 1 calc(50% - 5px);min-width:0}.advanced-filters>summary{padding:10px 8px;font-size:11px}.advanced-filter-content{padding:8px}.action-menu{flex:1 1 calc(50% - 5px)}.action-menu>summary{justify-content:center}#valuation{padding:12px;gap:10px}.valuation-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.valuation-metric{border-left:0;border-top:1px solid #41382b;padding:6px 0 0}.valuation-metric strong{font-size:15px}body.gallery main{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 9px;gap:8px}body.gallery .group-slot{padding:5px}body.gallery .group-head{font-size:9px;white-space:normal}body.gallery .group-slot article>h2{font-size:11px;min-height:32px}body.gallery .gallery-peek{font-size:10px;padding:6px 4px}}
+@media(max-width:400px){.filter-heading{display:flex;flex-wrap:wrap}.view-switch{width:100%;justify-content:space-around}.filter-heading>div{flex:1 1 auto}.view-switch button{flex:1}}
+
+/* v3.1 detail navigation */
+.detail-navigation{max-width:1690px;margin:17px auto 0;padding:12px 18px;display:flex;align-items:center;gap:14px;border:1px solid #625037;border-radius:12px;background:linear-gradient(100deg,#29251e,#191f29);color:#e8d4af;box-shadow:0 6px 26px #0003}
+.detail-navigation[hidden]{display:none!important}
+.detail-navigation button{border:1px solid #bea16a;background:#3b3225;color:#f5dcad;font-weight:780;white-space:nowrap;min-height:40px;padding:8px 14px}
+.detail-navigation button:hover{border-color:#e4c78c;background:#4b3b26}
+#detailtitle{font-size:13px;font-weight:650;color:#bbc6d6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){.detail-navigation{margin:11px 9px 0;padding:9px;gap:8px}.detail-navigation button{font-size:12px;padding:8px 10px}#detailtitle{font-size:11px}}
+
+/* Card details: show every owned edition regardless of active collection filters */
+body.detail-mode #grid{display:block;max-width:1690px;margin:0 auto;padding-top:16px}
+body.detail-mode .detail-slot{max-width:none;transform:none!important;padding:18px;border:1px solid #6a5942}
+body.detail-mode .detail-slot>.group-head{display:none}
+.detail-section-heading{font-size:13px;font-weight:730;color:#dfc795;margin-bottom:16px;letter-spacing:.015em}
+.detail-variants{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:16px;align-items:start}
+.detail-variants>article{background:linear-gradient(150deg,#242d3a,#181e27);border:1px solid #394557;border-radius:12px;padding:12px;min-width:0;box-shadow:0 6px 20px #0002}
+.detail-variants>article>img{width:100%;aspect-ratio:5/7;object-fit:contain;display:block}
+.detail-variants>article>h2{min-height:36px;margin-top:12px}
+.detail-variants>article>.price{margin-top:10px}
+.detail-variants>article>.gallery-peek{display:none!important}
+body.detail-mode .detail-variants article>small.foil{color:#e2c481}
+@media(max-width:700px){body.detail-mode #grid{padding:10px 9px}body.detail-mode .detail-slot{padding:10px}.detail-section-heading{font-size:12px;margin-bottom:11px}.detail-variants{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.detail-variants>article{padding:7px}.detail-variants>article>h2{font-size:12px}.detail-variants>article>.price{flex-wrap:wrap}}
+
+/* Catalog -> all printings detail navigation */
+.catalog-peek{display:block;width:100%;margin-top:10px;padding:8px 10px;background:#302c26;border:1px solid #736143;color:#e8d1a3;font-size:12px;font-weight:750;border-radius:8px}
+.catalog-peek:hover{background:#453927;border-color:#c5a26c;color:#fff0d0}
+body.gallery .catalog-peek,body.detail-mode .catalog-peek{display:none!important}
+
+/* Visitor pricing is now always hidden by the public database snapshot. */
+#privacy{display:none!important}
+
+/* Characteristics filters in owner catalogue */
+#identityfilter{min-width:140px}
+#progress{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:650px){#identityfilter{min-width:0}}
+
+.group-slot article>img[data-fallback="true"]{outline:2px solid #9c8053;outline-offset:1px}
+.group-slot article>img[data-fallback="unavailable"]{object-fit:contain}
+
+/* UI polish v4 — consistent controls, card layout, mobile spacing */
+body{overflow-x:hidden}
+.filter-shell{padding-top:18px}
+.filter-heading{margin-bottom:13px}
+.filter-heading h2{line-height:1.25}
+.filter-controls{align-items:flex-start;gap:8px}
+.filter-controls>*{min-width:0}
+.filter-controls input,.filter-controls select,.filter-controls .action-menu>summary{height:44px;min-height:44px}
+.filter-controls select{flex:0 1 175px;max-width:230px;text-overflow:ellipsis}
+.search-wrap{flex:2 1 370px;min-width:210px}
+.search-wrap input{min-width:0;width:100%}
+.advanced-filters{flex:0 1 205px;min-width:190px}
+.advanced-filters>summary{min-height:44px;height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 12px}
+.advanced-filters[open]{flex:1 1 100%;min-width:0}
+.advanced-filter-content{gap:9px}
+.advanced-filter-content select{flex:1 1 165px;min-width:135px;max-width:none}
+.action-menu{min-width:120px}
+.action-menu>summary{height:44px;min-height:44px;justify-content:center}
+.group-slot{display:flex;flex-direction:column;min-width:0}
+.group-slot article>h2{min-height:36px}
+.group-slot article .price{min-width:0}
+.group-slot article .price input{max-width:105px;min-width:0;flex:0 1 105px}
+.group-slot article .price small{overflow-wrap:anywhere}
+.group-slot article button{transition:background .15s,border-color .15s}
+.catalog-peek{margin-top:12px}
+.valuation-wrap{margin-top:15px}
+dialog{overscroll-behavior:contain}
+@media(min-width:1450px){main{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:1100px){.search-wrap{flex-basis:100%}.filter-controls select{flex:1 1 145px;max-width:none}.advanced-filters{flex:1 1 205px}}
+@media(max-width:700px){.filter-shell{padding:16px 11px 0}.filter-heading{gap:12px}.filter-controls{gap:7px}.filter-controls select{flex:1 1 calc(50% - 5px);min-width:0;max-width:none}.search-wrap{flex-basis:100%;min-width:0}.advanced-filters{flex:1 1 calc(50% - 5px);min-width:0}.advanced-filters[open]{flex-basis:100%}.advanced-filters>summary{font-size:11px;padding:8px 7px}.advanced-filter-content{padding:8px}.advanced-filter-content select{flex:1 1 calc(50% - 5px);min-width:0}.action-menu{flex:1 1 calc(50% - 5px);min-width:0}.action-menu>summary{justify-content:center}main{padding:14px 9px;gap:9px}.group-slot{padding:7px}.group-slot article>h2{min-height:38px}.valuation-metrics{gap:8px}body.detail-mode .detail-variants>article{padding:8px}}
+
+/* v4.2 — extra controls open below a fixed-width trigger, not inside a wide button */
+.filter-controls>.advanced-filters,.filter-controls>.advanced-filters[open]{flex:0 0 100%;width:100%;max-width:100%;min-width:0;order:2}
+.filter-controls>.action-menu{order:1}
+.filter-controls>.advanced-filters>summary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;width:215px;max-width:100%;height:44px;min-height:44px;padding:8px 12px;text-align:center}
+.filter-controls>.advanced-filters>.advanced-filter-content{box-sizing:border-box;width:100%;margin-top:8px}
+@media(max-width:700px){.filter-controls>.advanced-filters,.filter-controls>.advanced-filters[open]{flex-basis:100%;width:100%}.filter-controls>.advanced-filters>summary{width:215px;max-width:100%}}
+
+/* Search separated from filters · multi-card search */
+.search-panel,.filters-panel{border:1px solid #3c4656;border-radius:13px;background:linear-gradient(140deg,#1e2733,#171e29);padding:13px 15px;margin-top:12px}
+.search-panel{border-color:#675841;background:linear-gradient(110deg,#292920,#1b2633)}
+.filters-panel{margin-top:11px}
+.search-panel-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.search-panel>.search-wrap{width:100%;max-width:none;min-width:0;flex:none}
+.search-panel>.search-wrap input{width:100%;height:44px}
+.search-panel>.search-wrap[hidden],#listSearchArea[hidden]{display:none!important}
+.search-modes{display:flex;gap:4px;padding:3px;border:1px solid #61553f;background:#171d25;border-radius:9px}
+.search-modes button{min-height:0;border:0;background:transparent;color:#a8b5c3;font-size:12px;padding:7px 12px;border-radius:6px;font-weight:700}
+.search-modes button[aria-pressed=true]{color:#1b1915;background:#d1b278}
+#listSearchArea{display:grid;gap:9px}
+.list-hint{color:#acb9c9;font-size:12px}
+#listText{width:100%;max-width:100%;min-height:112px;resize:vertical;border-radius:9px;border:1px solid #576477;background:#19222d;padding:11px 13px;color:#eff2f5;line-height:1.55;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+#listText:focus{outline:2px solid #b99b62;outline-offset:1px}
+.list-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#b9c9b9;font-size:12px}
+.list-count{font-weight:750;color:#e4cc9d}
+.missing-list{color:#f0bb9d}
+.missing-list summary{cursor:pointer}
+.missing-list div{margin-top:6px;padding:8px 11px;background:#321f2099;border-radius:7px;overflow-wrap:anywhere;line-height:1.65}
+.filters-panel>.controls{margin-top:0}
+.filters-panel .advanced-filters{margin-top:0}
+@media(max-width:700px){.search-panel,.filters-panel{padding:10px;margin-top:10px}.search-modes button{padding:6px 8px;font-size:11px}}
+
+/* v5.1 — full-width filter distribution instead of left-aligned clusters */
+.filters-panel>.filter-controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;align-items:stretch}
+.filters-panel>.filter-controls>select{width:100%;min-width:0!important;max-width:none!important;flex:none!important;height:44px}
+.filters-panel .advanced-trigger{width:100%;min-width:0;border:1px solid #827253;border-radius:9px;color:#e3c991;background:#242a32;cursor:pointer;font-size:13px;font-weight:720;min-height:44px;height:44px;padding:8px 11px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:7px}
+.filters-panel .advanced-trigger[aria-expanded=true]{border-color:#d6b77a;background:#342f25}
+.filters-panel .advanced-trigger:hover{border-color:#d6b77a}
+.filters-panel>.filter-controls>.action-menu{grid-column:4;grid-row:1;width:100%;min-width:0!important;order:unset!important;flex:none!important}
+.filters-panel .action-menu>summary{width:100%;min-width:0;min-height:44px;height:44px}
+.filters-panel>.filter-controls>.advanced-filter-content{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;min-width:0;padding:12px;margin:0;background:#1a222e;border:1px solid #3c4656;border-radius:10px}
+.filters-panel>.filter-controls>.advanced-filter-content[hidden]{display:none!important}
+.filters-panel .advanced-filter-content>select{width:100%;min-width:0!important;max-width:none!important;flex:none!important;height:42px}
+.filters-panel .advanced-filter-content>.mana-combo-panel{grid-column:1/-1}
+.filters-panel>.filter-controls>input[type=file]{display:none!important}
+@media(max-width:900px){.filters-panel>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.filters-panel>.filter-controls>.action-menu{grid-column:2;grid-row:2}.filters-panel>.filter-controls>.advanced-filter-content{grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.filters-panel>.filter-controls{gap:8px}.filters-panel>.filter-controls>.advanced-filter-content{gap:8px;padding:9px}.filters-panel .advanced-trigger{font-size:12px}}
+
+/* Reset control always available outside advanced filters; foil filtering removed */
+.filters-panel>.filter-controls>.reset-filters{grid-column:3;grid-row:1;min-width:0;width:100%;height:44px;background:#282c32;border:1px solid #827253;border-radius:9px;color:#e7cd99;font-size:12px;font-weight:720;padding:8px 11px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
+.filters-panel>.filter-controls>.reset-filters:hover{border-color:#d6b77a;background:#3a3328}
+@media(max-width:900px){.filters-panel>.filter-controls>.reset-filters{grid-column:1;grid-row:2}}
+@media(max-width:600px){.filters-panel>.filter-controls>.reset-filters{font-size:11px}}
+
+/* Refined owner filter grid v5.3: main actions remain together, advanced fields below */
+.filters-panel>.filter-controls{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.filters-panel>.filter-controls>:is(select,.advanced-trigger,.reset-filters,.action-menu){grid-column:auto;grid-row:auto;min-width:0;width:100%;height:44px}
+.filters-panel>.filter-controls>.reset-filters{grid-column:auto;grid-row:auto;white-space:normal;line-height:1.2}
+.filters-panel>.filter-controls>.action-menu{grid-column:auto;grid-row:auto;order:unset}
+.filters-panel>.filter-controls>.advanced-filter-content{grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.filters-panel>.filter-controls>.advanced-filter-content>select{min-width:0}
+@media(max-width:1050px){.filters-panel>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.filters-panel>.filter-controls>.advanced-filter-content{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.filters-panel>.filter-controls{gap:8px}.filters-panel>.filter-controls>.advanced-filter-content{gap:8px}}
+
+/* v5.4: always-visible owner filters, without an extra-toggle button */
+.filters-panel>.filter-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+.filters-panel>.filter-controls>select,.filters-panel>.filter-controls>.reset-filters,.filters-panel>.filter-controls>.action-menu{grid-column:auto;grid-row:auto;width:100%;min-width:0;height:44px}
+.filters-panel>.filter-controls>.action-menu{order:unset}
+.filters-panel>.filter-controls>.advanced-filter-content{grid-column:1/-1;grid-row:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;min-width:0;margin:0;padding:13px 0 0;background:transparent;border:0;border-top:1px solid #3b4655;border-radius:0}
+.filters-panel>.filter-controls>.advanced-filter-content>select{min-width:0!important;max-width:none!important;width:100%;height:44px}
+.filters-panel>.filter-controls>.advanced-filter-content>.mana-combo-panel{grid-column:1/-1}
+.filters-panel>.filter-controls>.reset-filters{background:#242b33;border-color:#5f6b78;color:#cbd4df;white-space:nowrap}
+.filters-panel>.filter-controls>.reset-filters:hover{border-color:#d6b77a;color:#f5dcad}
+@media(max-width:900px){.filters-panel>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.filters-panel>.filter-controls>.advanced-filter-content{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.filters-panel>.filter-controls{gap:8px}.filters-panel>.filter-controls>.advanced-filter-content{gap:8px;padding-top:10px}.filters-panel>.filter-controls>.action-menu{grid-column:auto;grid-row:auto}}
+</style><header><div class="hero-shell"><div class="hero-top"><div class="brand"><div class="eyebrow">✦ THE ARCHIVE · MAGIC: THE GATHERING</div><h1>Brondels’ <span>Archive</span></h1><p class="hero-desc">Коллекция Magic: The Gathering · карты, издания и находки.</p></div><div class="hero-right"><div class="hero-stat-label">В коллекции</div><div id="stats"></div></div></div><div class="controls owner-toolbar"><span class="owner-label">Управление коллекцией</span><button id="login">Вход владельца</button><button id="logout" hidden>Выйти</button><button id="publish" hidden>Опубликовать изменения</button><label id="privacy" hidden><input type="checkbox" id="hidevalue"> Скрыть цены от гостей</label><span id="cloudstatus" role="status"></span></div></div><div class="filter-shell"><div class="filter-heading"><div><span class="section-eyebrow">ОТКРОЙ СВОЮ КАРТУ</span><h2>Исследовать коллекцию</h2></div><div class="view-switch" role="group" aria-label="Режим просмотра"><button id="viewgallery" type="button" aria-pressed="true">▧ Галерея</button><button id="viewcatalog" type="button" aria-pressed="false">☷ Каталог</button></div></div><section class="search-panel" aria-label="Поиск по коллекции"><div class="search-panel-top"><span class="section-eyebrow">ПОИСК КАРТ</span><div class="search-modes" role="group" aria-label="Режим поиска"><button type="button" id="singleSearch" aria-pressed="true">Одна карта</button><button type="button" id="listSearch" aria-pressed="false">По списку</button></div></div>
+<div class="search-wrap"><span class="search-glyph" aria-hidden="true">⌕</span><input id="search" aria-label="Поиск по названию, изданию или номеру" placeholder="Поиск карты, издания, номера…"></div>
+<div id="listSearchArea" hidden><label class="list-hint" for="listText">Вставь названия по одному на строку (поддерживаются количества и экспорт Moxfield)</label><textarea id="listText" rows="5" spellcheck="false" placeholder="1 Sol Ring (CMM) 396&#10;4 Swords to Plowshares&#10;1 Atraxa, Praetors' Voice"></textarea><div id="listFeedback" class="list-feedback" aria-live="polite"></div></div>
+</section>
+<section class="filters-panel" aria-label="Фильтры и сортировка"><div class="search-panel-top"><span class="section-eyebrow">ФИЛЬТРЫ И СОРТИРОВКА</span></div><div class="controls filter-controls"><select id="sort"><option value="original">Исходный порядок</option><option value="name">По названию</option><option value="qty">По количеству</option><option value="price">По цене ↓</option><option value="total">По стоимости копий ↓</option><option value="set">По изданию</option></select><button id="resetfilters" type="button" class="reset-filters">Сбросить фильтры</button><details class="action-menu" id="actionmenu"><summary>Действия</summary><div class="action-panel"><button id="addcard">Добавить карту</button><div class="action-label">Цены</div><button id="fetchprices">Загрузить цены Scryfall</button><button id="stopprices">Остановить</button><div class="action-label">Коллекция и файлы</div><button id="backup">Резервная копия JSON</button><button id="restore">Восстановить JSON</button><button id="exportcollection">Экспорт коллекции TXT</button><button id="export">Экспорт цен CSV</button><button id="import">Импорт цен CSV</button></div></details><div class="advanced-filter-content" id="advancedContent"><select id="tradefilter" aria-label="Предложения"><option value="all">Все предложения</option><option value="sell">Продаю</option><option value="trade">Обмен</option></select><select id="colorfilter" aria-label="Цвет карты"><option value="all">Все цвета карт</option><option value="W">Белый</option><option value="U">Синий</option><option value="B">Чёрный</option><option value="R">Красный</option><option value="G">Зелёный</option><option value="C">Бесцветный</option><option value="M">Многоцветный</option></select><select id="identityfilter" aria-label="Цветовая идентичность для Commander"><option value="all">Любая цветовая идентичность</option><option value="W">⚪ Белая</option><option value="U">🔵 Синяя</option><option value="B">⚫ Чёрная</option><option value="R">🔴 Красная</option><option value="G">🟢 Зелёная</option><option value="M">Многоцветная</option><option value="C">Бесцветная</option></select><select id="typefilter"><option value="all">Все типы</option><option>Creature</option><option>Land</option><option>Artifact</option><option>Enchantment</option><option value="Instant">Мгновенное заклинание</option><option value="Sorcery">Волшебство</option><option>Planeswalker</option><option>Battle</option></select><select id="rarityfilter"><option value="all">Все редкости</option><option value="common">common</option><option value="uncommon">uncommon</option><option value="rare">rare</option><option value="mythic">mythic</option></select><select id="mode" aria-label="Вид изображений в каталоге"><option value="normal">Полные карты</option><option value="art_crop">Только арты</option></select></div><input id="backupfile" type="file" accept=".json" hidden><input id="csv" type="file" accept=".csv" hidden></div></section><div class="valuation-wrap"><div id="valuation" aria-live="polite"></div></div><div class="controls exchange-controls"><label>Курс ₽ / $ <input id="rate" type="number" min="0.01" step="0.0001" value="83.7995" style="min-width:0;width:110px"></label></div><div id="progress" aria-live="polite"></div><small>TopDeck и ручные цены имеют приоритет. Scryfall — зарубежная оценка, не цена продажи в РФ. Курс по умолчанию на 09.12.2026. </small><br><small>Изображения Scryfall загружаются через интернет. Нажми на название для поиска карты.</small></div></header><nav id="detailnav" class="detail-navigation" aria-label="Возврат к просмотру коллекции" hidden><button id="backgallery" type="button">← Назад к галерее</button><span id="detailtitle"></span></nav><main id="grid" aria-label="Карточки коллекции"></main><button class="more" id="more">Показать ещё карты ↓</button><dialog id="editor"><h2 id="edtitle"></h2><button id="edclose">Закрыть</button><p id="edstatus"></p><label>Покрытие <select id="edfinish"><option value="">Обычная</option><option value="*F*">Foil</option><option value="*E*">Etched</option></select></label><label>Количество для изменения <input id="edqty" type="number" min="1" value="1" style="width:80px;min-width:0"></label><div id="edlist" class="editions"></div></dialog><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js"></script><script src="../card-images.js"></script><script src="../list-search.js"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
+function validCard(c){return c&&typeof c.n==='string'&&c.n.trim()&&typeof c.s==='string'&&c.s.trim()&&typeof c.c==='string'&&c.c.trim()&&['','*F*','*E*'].includes(c.f)&&Number.isSafeInteger(c.q)&&c.q>0;}
+
+function mergeCards(){const m=new Map();for(const c of cards){const k=key(c);if(m.has(k))m.get(k).q+=c.q;else m.set(k,{...c});}cards.splice(0,cards.length,...m.values());}
+function persistInventory(){dirty=true;mergeCards();try{localStorage.setItem(inventoryKey,JSON.stringify(cards));}catch(e){alert('Не удалось сохранить коллекцию в браузере. Экспортируй резервную копию.');}render();}
+mergeCards();
+function manageQty(c,mode){if(running)return alert('Останови загрузку цен.');const raw=prompt(mode==='remove'?'Сколько экземпляров удалить?':mode==='add'?'Сколько экземпляров добавить?':'Новое количество экземпляров:',mode==='set'?String(c.q):'1');if(raw===null)return;const n=Number(raw);if(!Number.isSafeInteger(n)||n<1||(mode==='remove'&&n>c.q))return alert('Некорректное количество.');if(mode==='remove'&&!confirm('Удалить '+n+' экз. '+c.n+'?'))return;c.q=mode==='set'?n:mode==='add'?c.q+n:c.q-n;if(!c.q)cards.splice(cards.indexOf(c),1);persistInventory();}
+const seed={};const provenance={};let prices={...seed};try{prices={...seed,...JSON.parse(localStorage.getItem('mtg-toptrade-prices-corrected-v2')||'{}')}}catch(e){}let sf={};try{sf=JSON.parse(localStorage.getItem('mtg-scryfall-usd-v1')||'{}')}catch(e){}const rate=()=>Number($('rate').value)>0?Number($('rate').value):83.7995;const price=c=>typeof prices[key(c)]==='number'?prices[key(c)]:typeof sf[key(c)]?.usd==='number'?Math.round(sf[key(c)].usd*rate()*100)/100:null;const rub=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';function save(){dirty=true;try{localStorage.setItem('mtg-toptrade-prices-corrected-v2',JSON.stringify(prices))}catch(e){}}function totals(){const target=$('valuation');target.replaceChildren();const hidden=!owner&&hidePrices;const known=hidden?[]:cards.filter(c=>price(c)!==null);const total=hidden?null:rub(known.reduce((a,c)=>a+price(c)*c.q,0));const add=(tag,cls,value)=>{const el=document.createElement(tag);el.className=cls;el.textContent=value;target.append(el);return el;};const primary=add('div','valuation-primary','');const title=document.createElement('span');title.className='valuation-title';title.textContent=hidden?'Стоимость скрыта':'Оценка коллекции';const val=document.createElement('strong');val.className='valuation-number';val.textContent=hidden?'—':total;primary.append(title,val);const info=add('div','valuation-metrics','');const metric=(label,value)=>{const w=document.createElement('div');w.className='valuation-metric';const n=document.createElement('strong');n.textContent=value;const t=document.createElement('span');t.textContent=label;w.append(n,t);info.append(w)};metric('Названий',new Set(cards.map(c=>c.n.toLowerCase())).size.toLocaleString('ru-RU'));metric('Экземпляров',cards.reduce((n,c)=>n+c.q,0).toLocaleString('ru-RU'));if(!hidden){metric('Оценено',known.length+' / '+cards.length);metric('Без цены',String(cards.length-known.length))}const note=add('div','valuation-note',hidden?'Владелец отключил публичное отображение цен.':'Приблизительная сумма по сохранённым ценам. Не является предложением о продаже.');}const enc=encodeURIComponent;function url(c,version,face){return `https://api.scryfall.com/cards/${enc(c.s.toLowerCase())}/${enc(c.c)}?format=image&version=${version}${face?'&face=back':''}`;}function append(){const end=Math.min(shown+60,filtered.length);for(const group of filtered.slice(shown,end)){const slot=document.createElement('section');slot.className='group-slot';const head=document.createElement('div');head.className='group-head';const refreshHead=()=>{const known=group.filter(c=>price(c)!==null);if(!owner&&hidePrices){head.textContent='×'+group.reduce((n,c)=>n+c.q,0)+' · '+group.length+' вариант(а)';return;}head.textContent='×'+group.reduce((n,c)=>n+c.q,0)+' · '+group.length+' вариант(а) · '+(known.length?rub(known.reduce((n,c)=>n+price(c)*c.q,0)):'Нет оценки')+(known.length<group.length&&known.length?' (частично)':'');};refreshHead();slot.append(head);const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Другие издания / варианты ('+(group.length-1)+')';details.append(summary);for(const [variantIndex,c] of group.entries()){const a=document.createElement('article'), im=document.createElement('img');let back=false;im.alt=c.n;im.loading='lazy';MTG_CARD_IMAGES.set(im,c,galleryView?'art_crop':$('mode').value,false);a.append(im);const h=document.createElement('h2'),link=document.createElement('a');link.textContent=c.n;link.href=`https://scryfall.com/search?q=${enc('!"'+c.n+'" set:'+c.s.toLowerCase())}`;link.target='_blank';link.rel='noopener';h.append(link);a.append(h);const meta=document.createElement('small');meta.textContent=`×${c.q} · ${c.s} #${c.c} ${c.f}`;if(c.f.includes('*F*'))meta.className='foil';a.append(meta);const tag=document.createElement('small');tag.textContent=c.offer==='sell'?' · Продаю':c.offer==='trade'?' · Обмен':'';a.append(tag);if(owner){const offer=document.createElement('select');for(const [v,t] of [['','Не предлагается'],['sell','Продаю'],['trade','Обмен']])offer.add(new Option(t,v));offer.value=c.offer||'';offer.onchange=()=>{c.offer=offer.value;persistInventory()};a.append(offer);}const edit=document.createElement('button');edit.className='editprint';edit.textContent='Изменить издание';edit.onclick=()=>openEditor(c);if(owner)a.append(edit);const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-top:5px';for(const [label,mode] of [['+','add'],['−','remove'],['Кол-во','set']]){const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:5px;font-size:12px';b.onclick=()=>manageQty(c,mode);actions.append(b);}if(owner)a.append(actions);const market=document.createElement('a');market.className='market';market.href='https://topdeck.ru/apps/toptrade/singles/search';market.target='_blank';market.rel='noopener';market.textContent='TOPTrade — поиск цены';a.append(market);const row=document.createElement('div');row.className='price';const inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='0.01';inp.placeholder='Цена ₽';inp.setAttribute('aria-label','Цена за экземпляр '+c.n);inp.value=price(c)??'';const sum=document.createElement('small');const update=()=>sum.textContent=price(c)===null?'Нет оценки':rub(price(c)*c.q)+' всего';update();inp.onchange=()=>{if(inp.value===''||!Number.isFinite(+inp.value)||+inp.value<0)delete prices[key(c)];else prices[key(c)]=+inp.value;save();update();refreshHead();totals();};row.append(inp,sum);if(owner||!hidePrices){inp.readOnly=!owner;a.append(row);}if((owner||!hidePrices)&&typeof prices[key(c)]!=='number' && sf[key(c)]){const source=document.createElement('small');source.className='market';source.textContent='Scryfall · $'+sf[key(c)].usd+' · '+sf[key(c)].date;a.append(source);}if((owner||!hidePrices)&&provenance[key(c)]){const source=document.createElement('a');source.className='market';source.href=provenance[key(c)].url;source.target='_blank';source.rel='noopener';source.textContent=provenance[key(c)].text+' · TopDeck';a.append(source);}if(c.n.includes(' // ')){const b=document.createElement('button');b.textContent='Другая сторона';b.style.marginTop='8px';b.onclick=()=>{back=!back;MTG_CARD_IMAGES.set(im,c,galleryView?'art_crop':$('mode').value,back);};a.append(document.createElement('br'),b);} if(variantIndex===0){const peek=document.createElement('button');peek.className='gallery-peek';peek.type='button';peek.textContent='Подробнее о карте →';peek.onclick=()=>openCardDetails(c.n);a.append(peek);const catalogPeek=document.createElement('button');catalogPeek.className='catalog-peek';catalogPeek.type='button';catalogPeek.textContent=group.length>1?'Все варианты ('+group.length+') →':'Подробнее о карте →';catalogPeek.onclick=()=>openCardDetails(c.n);a.append(catalogPeek);slot.append(a);}else details.append(a);}if(detailReturn){slot.classList.add('detail-slot');const title=document.createElement('div');title.className='detail-section-heading';const quantity=group.reduce((n,c)=>n+c.q,0);title.textContent='Все варианты в коллекции · '+group.length+' изданий / покрытий · '+quantity+' экз.';slot.insertBefore(title,slot.children[1]);const variants=document.createElement('div');variants.className='detail-variants';for(const a of [...slot.querySelectorAll(':scope > article'),...details.querySelectorAll('article')])variants.append(a);slot.append(variants);}$('grid').append(slot);}shown=end;$('more').hidden=shown>=filtered.length;}function render(){renderListFeedback();const nav=$('detailnav');nav.hidden=!detailReturn;$('backgallery').textContent=detailReturn?.view==='catalog'?'← Назад к каталогу':'← Назад к галерее';$('detailtitle').textContent=detailReturn?'Просмотр: '+detailReturn.title:'';document.body.classList.toggle('gallery',galleryView);document.body.classList.toggle('detail-mode',!!detailReturn);$('viewgallery').setAttribute('aria-pressed',String(galleryView));$('viewcatalog').setAttribute('aria-pressed',String(!galleryView));const q=$('search').value.toLowerCase().trim(),listItems=listMode?MTG_LIST_SEARCH.read($('listText').value):null;filtered=cards.filter(c=>detailReturn?c.n.toLowerCase()===detailReturn.title.toLowerCase():(listMode?MTG_LIST_SEARCH.matches(c,listItems):(c.n+' '+c.s+' '+c.c).toLowerCase().includes(q)));filtered=filtered.filter(c=>{if(detailReturn)return true;const m=MTG_FILTER_META.get(c,metadata),o=$('tradefilter').value;return (o==='all'||c.offer===o)&&MTG_FILTER_META.matching(c,m,{color:$('colorfilter').value,identity:$('identityfilter').value,type:$('typefilter').value,rarity:$('rarityfilter').value,colorCombo:MTG_FILTER_META.comboValue('colorfilter'),identityCombo:MTG_FILTER_META.comboValue('identityfilter')})});const s=$('sort').value;if(s==='name')filtered.sort((a,b)=>a.n.localeCompare(b.n));if(s==='qty')filtered.sort((a,b)=>b.q-a.q);if(s==='price'||s==='total')filtered.sort((a,b)=>(price(b)===null?-1:price(b)*(s==='total'?b.q:1))-(price(a)===null?-1:price(a)*(s==='total'?a.q:1)));if(s==='set')filtered.sort((a,b)=>a.s.localeCompare(b.s));document.body.classList.toggle('art',!galleryView&&$('mode').value==='art_crop');const count=filtered.reduce((a,c)=>a+c.q,0);const groups=new Map();for(const c of filtered){const k=c.n.toLowerCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}filtered=[...groups.values()];const groupQty=g=>g.reduce((n,c)=>n+c.q,0);const groupTotal=g=>g.some(c=>price(c)!==null)?g.reduce((n,c)=>n+(price(c)??0)*c.q,0):-1;if(s==='qty')filtered.sort((a,b)=>groupQty(b)-groupQty(a));if(s==='total')filtered.sort((a,b)=>groupTotal(b)-groupTotal(a));$('stats').textContent=`${filtered.length} из ${new Set(cards.map(c=>c.n.toLowerCase())).size} названий · ${count} экземпляров`;totals();shown=0;$('grid').replaceChildren();append();}const filterIds=['search','sort','mode','tradefilter','colorfilter','identityfilter','typefilter','rarityfilter'];
+function setView(mode,searchName){detailReturn=null;galleryView=mode==='gallery';try{localStorage.setItem('mtg-layout-v3',mode)}catch(e){}if(searchName!==undefined)$('search').value=searchName;render();}
+function openCardDetails(name){if(detailReturn)return;detailReturn={title:name,view:galleryView?'gallery':'catalog',values:Object.fromEntries(filterIds.map(id=>[id,$(id).value])),scrollY:window.scrollY,shown};galleryView=false;$('search').value=name;render();requestAnimationFrame(()=>$('detailnav').scrollIntoView({behavior:'smooth',block:'start'}));}
+function returnToGallery(){if(!detailReturn)return;const previous=detailReturn;detailReturn=null;for(const [id,value] of Object.entries(previous.values))$(id).value=value;galleryView=previous.view==='gallery';try{localStorage.setItem('mtg-layout-v3',previous.view)}catch(e){}render();while(shown<Math.min(previous.shown,filtered.length))append();requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:previous.scrollY,behavior:'instant'})));}
+$('backgallery').onclick=returnToGallery;
+$('viewgallery').onclick=()=>setView('gallery');$('viewcatalog').onclick=()=>setView('catalog');
+
+function renderListFeedback(){
+ if(!listMode)return;
+ const items=MTG_LIST_SEARCH.read($('listText').value),container=$('listFeedback');
+ container.replaceChildren();
+ if(!items.length){container.textContent='Пока список пуст, показана вся коллекция. Вставь или введи названия — останутся только найденные карты.';return;}
+ const result=MTG_LIST_SEARCH.results(items,cards);
+ const count=document.createElement('span');count.className='list-count';count.textContent='Найдено: '+result.found.length+' из '+items.length+' названий';container.append(count);
+ if(result.missing.length){const missing=document.createElement('details');missing.className='missing-list';const title=document.createElement('summary');title.textContent='Нет в коллекции ('+result.missing.length+')';missing.append(title);const text=document.createElement('div');text.textContent=result.missing.map(c=>c.label).join(' · ');missing.append(text);container.append(missing);}
+}
+function setSearchMode(isList){
+ listMode=isList;
+ $('listSearchArea').hidden=!isList;
+ $('search').closest('.search-wrap').hidden=isList;
+ $('singleSearch').setAttribute('aria-pressed',String(!isList));
+ $('listSearch').setAttribute('aria-pressed',String(isList));
+ render();
+}
+$('singleSearch').onclick=()=>setSearchMode(false);
+$('listSearch').onclick=()=>setSearchMode(true);
+$('listText').addEventListener('input',render);
+
+
+$('resetfilters').onclick=()=>{detailReturn=null;$('search').value='';$('listText').value='';$('sort').value='original';$('mode').value='normal';for(const id of ['tradefilter','colorfilter','identityfilter','typefilter','rarityfilter'])$(id).value='all';MTG_FILTER_META.comboReset('colorfilter');MTG_FILTER_META.comboReset('identityfilter');render();};
+MTG_FILTER_META.makeCombos('colorfilter',render);
+MTG_FILTER_META.makeCombos('identityfilter',render);
+for(const id of ['search','sort','mode','tradefilter','typefilter','rarityfilter'])$(id).addEventListener(id==='search'?'input':'change',render);$('more').onclick=append;$('exportcollection').onclick=()=>{const u=URL.createObjectURL(new Blob([cards.map(c=>`${c.q} ${c.n} (${c.s}) ${c.c}${c.f?' '+c.f:''}`).join('\n')],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='mtg_collection_edited.txt';a.click();URL.revokeObjectURL(u);};$('export').onclick=()=>{const lines=['id;name;set;number;foil;quantity;price_rub',...cards.map((c,i)=>[i+1,c.n,c.s,c.c,c.f,c.q,price(c)??''].join(';'))];const u=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='mtg_toptrade_prices.csv';a.click();URL.revokeObjectURL(u);};$('import').onclick=()=>$('csv').click();$('csv').onchange=async()=>{const file=$('csv').files[0];if(!file)return;let count=0;for(const line of (await file.text()).replace(/^\uFEFF/,'').split(/\r?\n/).slice(1)){const [id,n,s,num,f,q,p]=line.split(';');const c=cards.find(c=>c.n===n&&c.s===s&&c.c===num&&c.f===f);if(c&&p&&Number.isFinite(Number(p.replace(',','.')))&&Number(p.replace(',','.'))>=0){prices[key(c)]=Number(p.replace(',','.'));count++;}}save();render();alert('Импортировано цен: '+count);$('csv').value='';};let running=false,stop=false;const wait=ms=>new Promise(r=>setTimeout(r,ms));$('rate').onchange=()=>{dirty=true;render()};$('stopprices').onclick=()=>{stop=true};$('fetchprices').onclick=async()=>{if(running)return;running=true;stop=false;$('fetchprices').disabled=true;let done=0,errors=0;try{for(let i=0;i<cards.length&&!stop;i+=75){const batch=cards.slice(i,i+75);const identifiers=[...new Map(batch.map(c=>[c.s.toLowerCase()+'/'+c.c,{set:c.s.toLowerCase(),collector_number:c.c}])).values()];try{const res=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers})});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();const lookup=new Map(data.data.map(d=>[d.set+'/'+d.collector_number,d]));for(const c of batch){const d=lookup.get(c.s.toLowerCase()+'/'+c.c);if(d)metadata[key(c)]=MTG_FILTER_META.normalise(d);const field=c.f.includes('*F*')?'usd_foil':c.f.includes('*E*')?'usd_etched':'usd';const v=d?.prices?.[field];if(v!=null&&v!==''&&Number.isFinite(Number(v)))sf[key(c)]={usd:Number(v),date:new Date().toISOString().slice(0,10)};else delete sf[key(c)];}try{localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf))}catch(e){}done+=batch.length;}catch(e){errors++;$('progress').textContent='Ошибка загрузки: '+e.message;if(errors>=3)break;} $('progress').textContent=`Проверено ${done} / ${cards.length}; цены Scryfall: ${Object.keys(sf).length}; ошибок пакетов: ${errors}`;totals();await wait(250);}}finally{running=false;dirty=true;$('fetchprices').disabled=false;render();$('progress').textContent=`${stop?'Остановлено':'Загрузка завершена'}: проверено ${done} из ${cards.length}; цен Scryfall ${Object.keys(sf).length}; ошибок пакетов ${errors}.`;}};
+let editorToken=0;
+$('edclose').onclick=()=>$('editor').close();
+$('editor').addEventListener('close',()=>{editorToken++});
+async function openEditor(c){
+ if(running){alert('Сначала дождись завершения загрузки цен или останови её.');return;}
+ const token=++editorToken;const i=cards.indexOf(c);$('edtitle').textContent=c.n;$('edlist').replaceChildren();$('edstatus').textContent='Загрузка изданий…';$('edfinish').value=c.f.includes('*F*')?'*F*':c.f.includes('*E*')?'*E*':'';$('edqty').max=c.q;$('edqty').value=1;$('editor').showModal();
+ try{let next='https://api.scryfall.com/cards/search?unique=prints&order=released&q='+enc('!"'+c.n.split(' // ')[0]+'" game:paper');let results=[];while(next){const r=await fetch(next);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();results.push(...d.data);next=d.has_more?d.next_page:null;if(token!==editorToken)return;if(next)await wait(150);}
+ function display(){if(token!==editorToken)return;const f=$('edfinish').value,finish=f==='*F*'?'foil':f==='*E*'?'etched':'nonfoil';const available=results.filter(d=>d.finishes?.includes(finish));$('edlist').replaceChildren();$('edstatus').textContent=available.length+' вариантов. Выбери количество от 1 до '+c.q+' экз.';for(const d of available){const b=document.createElement('button');const im=document.createElement('img');im.loading='lazy';im.src=d.image_uris?.normal||d.card_faces?.[0]?.image_uris?.normal||url({s:d.set,c:d.collector_number},'normal',false);im.alt=d.name;const label=document.createElement('div');label.textContent=d.set_name+' · '+d.set.toUpperCase()+' #'+d.collector_number;const v=d.prices?.[f==='*F*'?'usd_foil':f==='*E*'?'usd_etched':'usd'];const cost=document.createElement('small');cost.textContent=v!=null?rub(Number(v)*rate()):'Нет цены';b.append(im,label,cost);b.onclick=()=>{const qty=Number($('edqty').value);if(!Number.isSafeInteger(qty)||qty<1||qty>c.q)return alert('Некорректное количество.');const changed={...c,q:qty,s:d.set.toUpperCase(),c:d.collector_number,f};if(key(changed)===key(c))return $('editor').close();if(!confirm('Заменить издание для '+qty+' экз.?'))return;c.q-=qty;if(!c.q)cards.splice(cards.indexOf(c),1);cards.push(changed);if(v!=null&&Number.isFinite(Number(v)))sf[key(changed)]={usd:Number(v),date:new Date().toISOString().slice(0,10)};try{localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf))}catch(e){}$('editor').close();persistInventory();};$('edlist').append(b);}}
+ $('edfinish').onchange=display;display();}catch(e){if(token===editorToken)$('edstatus').textContent='Не удалось загрузить издания: '+e.message;}
+}
+$('addcard').onclick=()=>{if(running)return alert('Останови загрузку цен.');const n=prompt('Точное английское название карты');if(!n)return;const set=prompt('Код издания (например M20)');if(!set)return;const num=prompt('Коллекционный номер');if(!num)return;const finish=prompt('Покрытие: N (обычная), F (foil), E (etched)','N');if(finish===null)return;const f=({N:'',F:'*F*',E:'*E*'})[finish.toUpperCase()];const q=Number(prompt('Количество','1'));const c={n:n.trim(),s:set.trim().toUpperCase(),c:num.trim(),f,q};if(!validCard(c))return alert('Некорректные данные.');cards.push(c);persistInventory();};
+$('backup').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='mtg_inventory_backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+$('restore').onclick=()=>{if(!running)$('backupfile').click();};$('backupfile').onchange=async()=>{try{if(running)throw Error('Останови загрузку цен');const d=JSON.parse(await $('backupfile').files[0].text());if(d.version!==1||!Array.isArray(d.cards)||!d.cards.every(validCard)||!d.prices||!d.sf)throw Error('Неверный формат');if(!confirm('Заменить коллекцию и цены данными резервной копии?'))return;cards.splice(0,cards.length,...d.cards);for(const k of Object.keys(prices))delete prices[k];for(const k of Object.keys(sf))delete sf[k];Object.assign(prices,d.prices);Object.assign(sf,d.sf);metadata=d.metadata||{};MTG_FILTER_META.seed(cards,metadata);hidePrices=!!d.hidePrices;$('hidevalue').checked=hidePrices;if(Number(d.rate)>0)$('rate').value=d.rate;save();localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf));persistInventory();}catch(e){alert(e.message)}finally{$('backupfile').value='';}};
+const actionMenu=$('actionmenu');actionMenu.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('button').disabled)actionMenu.open=false;});document.addEventListener('click',e=>{if(!actionMenu.contains(e.target))actionMenu.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&actionMenu.open){actionMenu.open=false;actionMenu.querySelector('summary').focus();}});
+function ui(){for(const id of ['logout','publish','privacy','actionmenu'])$(id).hidden=!owner;$('login').hidden=owner;$('rate').disabled=!owner;$('hidevalue').checked=hidePrices;render()}
+function snapshot(){return {version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value}}
+function apply(d){if(!d||!Array.isArray(d.cards)||!d.cards.every(validCard))throw Error('Некорректная база');cards.splice(0,cards.length,...d.cards);prices=d.prices||{};sf=d.sf||{};metadata=d.metadata||{};hidePrices=!!d.hidePrices;$('rate').value=d.rate||83.7995;dirty=false;ui()}
+async function load(){const {data,error}=await cloud.from(owner?'collection_private':'collection_public').select('payload,revision').eq('id',1).maybeSingle();if(error)throw error;if(data){revision=data.revision;apply(data.payload)}else if(!owner){cards.splice(0);prices={};sf={};ui()}$('cloudstatus').textContent=data?'Коллекция синхронизирована':'Коллекция ещё не опубликована';}
+$('login').onclick=async()=>{if(!cloud)return alert('Сначала настрой config.js');const email=prompt('Email владельца');if(!email)return;const password=prompt('Пароль');if(!password)return;const {error}=await cloud.auth.signInWithPassword({email,password});if(error)return alert(error.message);await init()};
+$('logout').onclick=async()=>{if(dirty&&!confirm('Есть неопубликованные изменения. Выйти?'))return;await cloud.auth.signOut();location.reload()};
+$('hidevalue').onchange=()=>{hidePrices=$('hidevalue').checked;dirty=true};
+$('publish').onclick=async()=>{if(!owner||running)return alert('Дождись загрузки цен');const {error}=await cloud.rpc('publish_collection',{p:snapshot(),expected:revision});if(error)return alert('Не опубликовано: '+error.message);revision++;dirty=false;$('cloudstatus').textContent='Опубликовано '+new Date().toLocaleTimeString();};
+
+let adminMetadataLoading=false;
+function syncMetadataFromCache(){
+ let changed=false;
+ for(const c of cards){
+  const k=key(c),m=MTG_FILTER_META.get(c,metadata);
+  if(m && (metadata[k]!==m || !Array.isArray(metadata[k]?.identity))){
+   if(JSON.stringify(metadata[k])!==JSON.stringify(m)){metadata[k]=m;changed=true;}
+  }
+ }
+ if(changed && owner)dirty=true;
+ return changed;
+}
+function startAdminMetadataLoad(){
+ if(adminMetadataLoading||!owner||!cards.length)return;
+ syncMetadataFromCache();
+ const count=MTG_FILTER_META.missing(cards,metadata).length;
+ if(!count){render();return;}
+ adminMetadataLoading=true;
+ MTG_FILTER_META.ensure(cards,metadata,
+  msg=>{$('progress').textContent=msg;},
+  ()=>{syncMetadataFromCache();render();}
+ ).then(()=>{adminMetadataLoading=false;syncMetadataFromCache();render();$('progress').textContent='Характеристики карт загружены. Нажми «Опубликовать изменения», чтобы они были доступны друзьям.';})
+ .catch(e=>{adminMetadataLoading=false;$('progress').textContent='Не удалось загрузить характеристики: '+e.message;});
+}
+async function init(){try{const cfg=window.MTG_CONFIG;if(!cfg?.url||!cfg?.key){owner=true;ui();$('publish').hidden=true;$('logout').hidden=true;$('cloudstatus').textContent='Локальный режим: настрой config.js для публикации';return;}cloud=cloud||supabase.createClient(cfg.url,cfg.key);const {data}=await cloud.auth.getSession();owner=false;if(data.session?.user){const ownership=await cloud.rpc('is_collection_owner');if(ownership.error)throw ownership.error;owner=ownership.data===true;}ui();await load();cloudReady=true;if(owner)startAdminMetadataLoad();}catch(e){$('cloudstatus').textContent='Ошибка подключения: '+e.message;}}
+setInterval(()=>{if(cloudReady&&!owner)load().catch(()=>{});},30000);window.addEventListener('beforeunload',e=>{if(owner&&dirty&&cloudReady){e.preventDefault();e.returnValue=''}});init();</script></html>
