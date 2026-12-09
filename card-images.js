@@ -1,10 +1,16 @@
-/* Graceful art fallback for editions without a scan on Scryfall.
-   Exact set/collector image first, then the named card (possibly a different printing).
-   No private card or price data is sent anywhere except Scryfall. */
+/* Card artwork loader for Brondels' Archive.
+   Use Scryfall for exact printing first; when its API is blocked or unavailable,
+   retry through the independent wsrv.nl image cache before trying a named printing.
+   Only public card names / print identifiers are sent to image services.
+   Never send private prices or inventory payloads to the image proxy. */
 (function(){
 "use strict";
+let directFailures=0;
 function exactUrl(c,kind,back){
  return 'https://api.scryfall.com/cards/'+encodeURIComponent(String(c.s).toLowerCase())+'/'+encodeURIComponent(String(c.c))+'?format=image&version='+kind+(back?'&face=back':'');
+}
+function proxyUrl(original){
+ return 'https://wsrv.nl/?url='+encodeURIComponent(original)+'&output=jpg';
 }
 function alternativeUrls(c,kind,back){
  const full=String(c.n||'').trim();
@@ -24,7 +30,11 @@ function missingArt(){
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text);
 }
 function set(img,c,version='normal',back=false){
- let urls=[exactUrl(c,version,back),...alternativeUrls(c,version,back)];
+ const exact=exactUrl(c,version,back);
+ const named=alternativeUrls(c,version,back);
+ const candidates=directFailures>=2
+  ? [{url:proxyUrl(exact),type:'proxy-exact'},{url:exact,type:'direct-exact'},...named.flatMap(url=>[{url:proxyUrl(url),type:'proxy-name'},{url,type:'direct-name'}])]
+  : [{url:exact,type:'direct-exact'},{url:proxyUrl(exact),type:'proxy-exact'},...named.flatMap(url=>[{url:proxyUrl(url),type:'proxy-name'},{url,type:'direct-name'}])];
  let index=0;
  img.dataset.fallback='false';
  img.alt=String(c.n)+' ('+String(c.s)+' #'+String(c.c)+')';
@@ -33,17 +43,26 @@ function set(img,c,version='normal',back=false){
  img.decoding='async';
  img.style.opacity='';
  img.onerror=function(){
+  const failed=candidates[index];
+  if(failed.type==='direct-exact')directFailures++;
   index++;
-  if(index<urls.length){img.dataset.fallback='true';img.title=img.alt+' — альтернативный арт';img.src=urls[index];return;}
+  if(index<candidates.length){
+   img.dataset.fallback='true';
+   img.title=img.alt+' — загрузка через резервный сервер';
+   img.src=candidates[index].url;
+   return;
+  }
   img.onerror=null;
   img.dataset.fallback='unavailable';
-  img.title='Scryfall не предоставил изображение этой карты';
+  img.title='Не удалось загрузить изображение с основного и резервного серверов';
   img.src=missingArt();
  };
  img.onload=function(){
-  if(img.dataset.fallback==='true')img.title=img.alt+' — изображение другого издания';
+  if(img.dataset.fallback==='true'){
+   img.title=img.alt+(candidates[index].type.includes('name')?' — арт другого издания':' — изображение через резервный сервер');
+  }
  };
- img.src=urls[0];
+ img.src=candidates[0].url;
 }
-window.MTG_CARD_IMAGES={set,exactUrl};
+window.MTG_CARD_IMAGES={set,exactUrl,proxyUrl};
 })();
