@@ -232,6 +232,8 @@ dialog{overscroll-behavior:contain}
 @media(max-width:900px){.filters-panel .edition-control>.edition-panel{left:auto;right:0}}
 
 
+/* With reset in the header, the three primary selectors fill the first row. */
+@media(min-width:901px){.filters-panel>.controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Reset action belongs in the filter heading, outside the option grid. */
 .filters-panel>.panel-top{flex-wrap:wrap;align-items:center}
 .filters-panel>.panel-top>.reset-filters{
