@@ -261,7 +261,7 @@ dialog{overscroll-behavior:contain}
 <select id="set" class="edition-source" aria-label="Издание" hidden><option value="all">Все издания</option></select>
 <div id="editionPanel" class="edition-panel" hidden>
 <label for="editionSearch">Поиск сета</label>
-<input id="editionSearch" type="search" autocomplete="off" placeholder="Например: FDN, ONE, ZNR…" aria-label="Поиск сета по коду">
+<input id="editionSearch" type="search" autocomplete="off" placeholder="Код или название: FDN, Foundations…" aria-label="Поиск сета по коду или полному названию">
 <div id="editionOptions" class="edition-options" role="group" aria-label="Доступные сеты"></div>
 </div>
 </div>
@@ -391,13 +391,57 @@ byId('listSearch').onclick=()=>setSearchMode(true);
 byId('listText').addEventListener('input',requestRender);
 
 
+/* A single, cached Scryfall set-directory request when the picker is first opened.
+   Filtering and image loading never wait for this request. */
+const SET_DIRECTORY_CACHE='brondels-set-directory-v1';
+const SET_DIRECTORY_AGE=30*24*60*60*1000;
+let setNames=Object.create(null),setNamesFetchedAt=0,setNamesLoading=null;
+try{
+ const saved=JSON.parse(localStorage.getItem(SET_DIRECTORY_CACHE)||'null');
+ if(saved&&saved.names&&typeof saved.names==='object'&&!Array.isArray(saved.names)){
+  setNames=Object.assign(Object.create(null),saved.names);
+  setNamesFetchedAt=Number(saved.at)||0;
+ }
+}catch(e){}
+function setLabel(code){
+ const name=setNames[String(code).toLowerCase()];
+ return name?code+' · '+name:code;
+}
+function ensureSetNames(){
+ if(setNamesFetchedAt&&Date.now()-setNamesFetchedAt<SET_DIRECTORY_AGE)return Promise.resolve();
+ if(setNamesLoading)return setNamesLoading;
+ setNamesLoading=(async()=>{
+  try{
+   const response=await fetch('https://api.scryfall.com/sets',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const payload=await response.json();
+   if(!Array.isArray(payload.data))throw Error('Invalid set directory');
+   const fresh=Object.create(null);
+   for(const set of payload.data){
+    if(set&&typeof set.code==='string'&&typeof set.name==='string'){
+     fresh[set.code.toLowerCase()]=set.name;
+    }
+   }
+   if(!Object.keys(fresh).length)throw Error('Empty set directory');
+   setNames=fresh;
+   setNamesFetchedAt=Date.now();
+   try{localStorage.setItem(SET_DIRECTORY_CACHE,JSON.stringify({at:setNamesFetchedAt,names:setNames}));}catch(e){}
+   refreshEditionPicker();
+  }catch(e){
+   // Continue to support searching by set code if Scryfall is unavailable.
+   // Avoid repeated calls when the picker is reopened in this session.
+   setNamesFetchedAt=Date.now()-SET_DIRECTORY_AGE+60*60*1000;
+  }
+ })().finally(()=>{setNamesLoading=null;});
+ return setNamesLoading;
+}
 function refreshEditionPicker(){
  const selected=byId('set').value;
- byId('editionToggleLabel').textContent=selected==='all'?'Все издания':selected;
+ byId('editionToggleLabel').textContent=selected==='all'?'Все издания':setLabel(selected);
  if(!byId('editionPanel').hidden)renderEditionOptions();
 }
 function renderEditionOptions(){
-  const el=byId('editionOptions'),codes=[...byId('set').options].map(o=>({value:o.value,label:o.textContent}));
+  const el=byId('editionOptions'),codes=[...byId('set').options].map(o=>({value:o.value,label:o.value==='all'?o.textContent:setLabel(o.value)}));
   const needle=byId('editionSearch').value.trim().toLocaleLowerCase();
   const counts=new Map();
   for(const card of app.cards){
@@ -430,7 +474,7 @@ function closeEditionPicker(){
 byId('editionToggle').onclick=()=>{
  const panel=byId('editionPanel'),opening=panel.hidden;
  panel.hidden=!opening;byId('editionToggle').setAttribute('aria-expanded',String(opening));
- if(opening){byId('editionSearch').value='';renderEditionOptions();byId('editionSearch').focus();}
+ if(opening){byId('editionSearch').value='';renderEditionOptions();byId('editionSearch').focus();ensureSetNames();}
 };
 byId('editionSearch').addEventListener('input',renderEditionOptions);
 byId('editionControl').addEventListener('keydown',e=>{
