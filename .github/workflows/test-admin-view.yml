@@ -1,0 +1,27 @@
+name: Admin viewport regression tests
+
+on:
+  push:
+    paths:
+      - 'admin/index.html'
+      - 'tests/admin-view-state.test.cjs'
+      - '.github/workflows/test-admin-view.yml'
+  pull_request:
+    paths:
+      - 'admin/index.html'
+      - 'tests/admin-view-state.test.cjs'
+      - '.github/workflows/test-admin-view.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  viewport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check JavaScript and viewport restoration
+        run: node --test tests/admin-view-state.test.cjs
