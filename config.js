@@ -1,1 +1,1 @@
-window.MTG_CONFIG={"url":"https://bykbzpwkebcfjzsslnrl.supabase.co","key":"sb_publishable_Jjvql3j358vQXBn4mST8yQ_4Yef7O7D"};
+window.MTG_CONFIG={"url":"https://riglxruifnlsdspexhct.supabase.co","key":"sb_publishable_U2vkAjm9M3vuaWLtCoFRTw_XCG9B40C"};
