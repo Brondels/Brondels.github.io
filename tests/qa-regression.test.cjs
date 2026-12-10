@@ -11,6 +11,8 @@ function loadScript(filename, globals = {}) {
  return window;
 }
 
+const successfulArtwork=()=>({ok:true,status:200,blob:async()=>new Blob(['image'])});
+
 const parserCases = [
  [
   "1 Esika, God of the Tree / The Prismatic Bridge (KHM) 168",
@@ -70,7 +72,7 @@ test('QA-011 list search resolves either face and numeric names with quantities'
 test('QA-002 cold batch starts four at once and drains 72 without fixed time slots',async()=>{
  let active=0,peak=0,calls=0;
  const artwork=loadScript('card-images.js',{URLSearchParams,URL,AbortSignal,setTimeout,clearTimeout,
-  fetch:async()=>{calls++;peak=Math.max(peak,++active);await Promise.resolve();active--;return new Response(new Blob(['image']));}
+  fetch:async()=>{calls++;peak=Math.max(peak,++active);await Promise.resolve();active--;return successfulArtwork();}
  }).MTG_CARD_IMAGES;
  const images=Array.from({length:72},(_,c)=>{
   const img={dataset:{},isConnected:true};
@@ -125,7 +127,7 @@ test('QA-002 respects Retry-After, drops detached work and stops on a 404',async
   fetch:async url=>{
    requests.push(new URL(url).searchParams.get('c'));
    const code=status.shift();
-   return new Response(new Blob(['image']),{status:code,headers:{'Retry-After':'4'}});
+   return code===200?successfulArtwork():new Response(null,{status:code,headers:{'Retry-After':'4'}});
   }
  }).MTG_CARD_IMAGES;
  const images=Array.from({length:6},(_,i)=>{
@@ -181,7 +183,7 @@ test('QA-002 outage has jitter and a per-artwork and page-wide limit through rer
  assert.equal(requests[1].at-requests[0].at,2500);
  img.isConnected=false;
  img=render(1);
- await flush();await advance(700000);
+ await flush();await advance(130000);
  assert.equal(requests.length,4);
  assert.equal(img.dataset.fallback,'unavailable');
  for(let i=0;i<5;i++){
@@ -249,7 +251,7 @@ test('QA-015 five DOM elements share one pending artwork request and all decode'
  let calls=0, finish;
  const pending=new Promise(resolve=>{finish=resolve;});
  const {MTG_CARD_IMAGES:artwork}=loadScript('card-images.js',{URLSearchParams,URL,AbortSignal,setTimeout,clearTimeout,
-  fetch:async()=>{calls++;await pending;return new Response(new Blob(['image']));}
+  fetch:async()=>{calls++;await pending;return successfulArtwork();}
  });
  for(let i=0;i<5;i++){
   const img={dataset:{},isConnected:true};
@@ -303,6 +305,14 @@ for(const status of [404,503]){
   assert.match(stillMissing.src,/^data:/);
   assert.equal(calls,attempts,'a second CDN miss still observes the negative proxy cache');
 
+  await advance(450000);
+  assert.equal(calls,attempts,'expiry alone must not start a request');
+  const expired=render();
+  expired.onerror();
+  expired.isConnected=false;
+  await flush();
+  assert.equal(calls,attempts+1,'a new CDN miss reopens the proxy after expiry');
+
   const recovered=render();
   assert.equal(recovered.src,storageUrl);
   recovered.onload?.();
@@ -310,8 +320,27 @@ for(const status of [404,503]){
   const removedAgain=render();
   removedAgain.onerror();
   await flush();
-  assert.equal(calls,attempts+1,'a CDN hit invalidates the corresponding proxy failure');
+  await advance(452000);
+  assert.equal(calls,attempts+2,'a CDN hit invalidates the corresponding proxy failure');
   removedAgain.isConnected=false;
-  await advance(160000);
+  await advance(480000);
  });
 }
+
+
+test('admin rejects an over-limit edition merge without changing the inventory',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','admin','app.js'),'utf8');
+ const start=source.indexOf('const MAX_PRINT_QUANTITY=');
+ const end=source.indexOf('function persistInventory',start);
+ const cards=[{n:'Sol Ring',s:'CMM',c:'396',f:'',q:99999}];
+ const alerts=[];
+ const update=vm.runInNewContext(source.slice(start,end)+'\nupdateInventory',{cards,alert:msg=>alerts.push(msg)});
+ const duplicate={...cards[0],n:'SOL RING',s:'cmm',q:2};
+ assert.equal(update([...cards,duplicate]),false);
+ assert.equal(cards.length,1);
+ assert.equal(cards[0].q,99999);
+ assert.equal(alerts.length,1);
+ assert.equal(update([...cards,{...duplicate,q:1}]),true);
+ assert.equal(cards.length,1);
+ assert.equal(cards[0].q,100000);
+});

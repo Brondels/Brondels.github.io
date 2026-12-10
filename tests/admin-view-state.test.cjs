@@ -174,7 +174,7 @@ test('all non-navigation editor operations use view preservation',()=>{
   /function persistInventory\(anchorOrState\)[\s\S]*?renderPreserving\(anchorOrState\)/,
   /offer\.onchange=\(\)=>\{c\.offer=offer\.value;persistInventory\(c\.n\)/,
   /persistInventory\(c\.n\);\}\s*const seed=/,
-  /const position=captureViewState\(c\.n\);c\.q-=qty;/,
+  /const position=captureViewState\(c\.n\);const updated=.+?if\(!updateInventory\(\[\.\.\.updated,changed\]\)\)return;/,
   /persistInventory\(position\)/,
   /function setView\([\s\S]*?renderPreserving\(state\)/,
   /function returnToGallery\(\)[\s\S]*?restoreViewState\(previous\.viewState/,

@@ -1,4 +1,4 @@
-/* Card artwork loader v9.
+/* Card artwork loader.
    Use native image lazy loading: assign src immediately, even before a card
    is attached to the document. No IntersectionObserver or custom image queue
    can strand visible cards without a URL. Cache is the primary source. */
@@ -6,39 +6,63 @@
 "use strict";
 const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
 const current=new WeakMap();
-// Track only images awaiting decode. Release immediately on load, replacement or removal.
-const objectUrls=new Map();
-function release(img,failed=false){
- const entry=objectUrls.get(img);
- if(!entry)return;
- objectUrls.delete(img);
+const jobs=new Map();
+const failures=new Map();
+const MAX_ART_ATTEMPTS=4;
+const MAX_PAGE_RETRIES=24;
+const NEGATIVE_TTL_MS=5*60*1000;
+let pageRetries=0;
+const pending=[];
+let active=0, blockedUntil=0, temporaryFailures=0, wakeTimer;
+
+function live(subscriber){
+ return current.get(subscriber.img)===subscriber&&subscriber.img.isConnected;
+}
+function discard(job){
+ clearTimeout(job.timer);
+ jobs.delete(job.primary);
+}
+function release(subscriber){
+ if(!subscriber.objectUrl)return;
+ const {img,objectUrl}=subscriber;
+ subscriber.objectUrl=null;
  img.onload=null;
  img.onerror=null;
- URL.revokeObjectURL(entry.url);
- if(!failed)entry.refund();
+ URL.revokeObjectURL(objectUrl);
+}
+function unsubscribe(subscriber){
+ const job=subscriber.job;
+ if(!job)return;
+ release(subscriber);
+ subscriber.job=null;
+ job.subscribers.delete(subscriber);
+ if(!job.inFlight&&!job.subscribers.size)discard(job);
 }
 if(typeof MutationObserver!=='undefined'){
  new MutationObserver(records=>{
-  if(!objectUrls.size||!records.some(record=>record.removedNodes.length))return;
-  for(const img of objectUrls.keys())if(!img.isConnected)release(img);
+  if(!jobs.size||!records.some(record=>record.removedNodes.length))return;
+  for(const job of jobs.values())for(const subscriber of job.subscribers){
+   if(!live(subscriber))unsubscribe(subscriber);
+  }
  }).observe(document,{childList:true,subtree:true});
 }
-const MAX_ART_ATTEMPTS=4;
-const MAX_PAGE_RETRIES=24;
-const artAttempts=new Map();
-let pageRetries=0;
-let sequence=0;
-const pending=[];
-let active=0, blockedUntil=0, temporaryFailures=0, wakeTimer;
+
+function enqueue(job){
+ pending.push(job);
+ pump();
+}
 function pump(){
  clearTimeout(wakeTimer);
- while(active<4 && pending.length){
+ while(active<4&&pending.length){
+  const job=pending[0];
+  if(jobs.get(job.primary)!==job){pending.shift();continue;}
+  for(const subscriber of job.subscribers)if(!live(subscriber))unsubscribe(subscriber);
+  if(!job.subscribers.size){pending.shift();continue;}
   const wait=blockedUntil-Date.now();
   if(wait>0){wakeTimer=setTimeout(pump,wait);return;}
-  const next=pending.shift();
-  if(!next.live())continue;
+  pending.shift();
   active++;
-  next.run().finally(()=>{active--;pump();});
+  run(job).finally(()=>{active--;pump();});
  }
 }
 function cooldown(header){
@@ -74,112 +98,127 @@ function missingArt(){
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
 }
 const unavailable=missingArt();
+function failureFor(primary){
+ const previous=failures.get(primary);
+ if(previous&&previous.expiresAt>Date.now())return previous;
+ failures.delete(primary);
+}
+function exhausted(failure){
+ return failure&&(failure.missing||failure.count>=MAX_ART_ATTEMPTS||pageRetries>=MAX_PAGE_RETRIES);
+}
+function stop(job,missing){
+ for(const subscriber of job.subscribers){
+  const {img,label}=subscriber;
+  unsubscribe(subscriber);
+  if(!live(subscriber))continue;
+  img.dataset.fallback='unavailable';
+  img.title=label+(missing?' — изображение недоступно':' — изображение временно недоступно');
+  img.src=unavailable;
+ }
+}
+function retry(job,missing=false){
+ const count=(failureFor(job.primary)?.count||0)+1;
+ const delay=1000*2**count;
+ const wait=delay+Math.floor(Math.random()*delay/2);
+ const now=Date.now();
+ const retryAt=now+(missing?0:wait);
+ const failure={count,missing,retryAt,expiresAt:Math.max(now+NEGATIVE_TTL_MS,retryAt,blockedUntil)};
+ failures.set(job.primary,failure);
+ if(exhausted(failure)){stop(job,missing);return;}
+ for(const subscriber of job.subscribers){
+  if(!live(subscriber)){unsubscribe(subscriber);continue;}
+  subscriber.img.dataset.fallback='retrying';
+  subscriber.img.title=subscriber.label+' — повторная загрузка';
+ }
+ if(job.subscribers.size)job.timer=setTimeout(()=>enqueue(job),wait);
+}
+function show(job,subscriber){
+ if(!live(subscriber)){unsubscribe(subscriber);return;}
+ const {img}=subscriber;
+ const blob=job.blob;
+ const url=URL.createObjectURL(blob);
+ subscriber.objectUrl=url;
+ // A native Storage read already started. Decode the shared fallback immediately.
+ img.loading='eager';
+ img.onload=()=>{
+  if(subscriber.objectUrl!==url)return;
+  failures.delete(job.primary);
+  img.dataset.fallback='true';
+  img.title=subscriber.label;
+  unsubscribe(subscriber);
+ };
+ img.onerror=()=>{
+  if(subscriber.objectUrl!==url)return;
+  job.blob=null;
+  for(const waiting of job.subscribers)release(waiting);
+  retry(job);
+ };
+ img.src=url;
+}
+async function run(job){
+ const failure=failureFor(job.primary);
+ if(exhausted(failure)){stop(job,failure.missing);return;}
+ if(failure?.retryAt>Date.now()){
+  job.timer=setTimeout(()=>enqueue(job),failure.retryAt-Date.now());
+  return;
+ }
+ if(failure)pageRetries++;
+ job.inFlight=true;
+ try{
+  const response=await fetch(job.backup,{signal:AbortSignal.timeout(20000)});
+  if(response.status===429||(response.status===503&&response.headers.has('Retry-After')))cooldown(response.headers.get('Retry-After'));
+  if([400,404,410].includes(response.status)){retry(job,true);return;}
+  if(!response.ok)throw Error('HTTP '+response.status);
+  job.blob=await response.blob();
+  temporaryFailures=0;
+  for(const subscriber of job.subscribers)show(job,subscriber);
+ }catch{
+  if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
+  retry(job);
+ }finally{
+  job.inFlight=false;
+  if(!job.subscribers.size)discard(job);
+ }
+}
+function subscribe(subscriber,primary,backup){
+ let job=jobs.get(primary);
+ const start=!job;
+ if(start){
+  job={primary,backup,subscribers:new Set(),inFlight:false,blob:null,timer:null};
+  jobs.set(primary,job);
+ }
+ subscriber.job=job;
+ job.subscribers.add(subscriber);
+ if(start)enqueue(job);
+ else if(job.blob)show(job,subscriber);
+}
 function set(img,c,version="normal",back=false){
- release(img);
- const token=++sequence;
- current.set(img,token);
+ const previous=current.get(img);
+ if(previous)unsubscribe(previous);
  const label=String(c.n||"Карта")+" ("+String(c.s||"").toUpperCase()+" #"+String(c.c||"")+")";
  const number=String(c.c||"").trim().toLowerCase();
  const primary=BASE.replace("/functions/v1/card-art","/storage/v1/object/public/mtg-art-cache/")+encodeURIComponent(String(c.s||"").toLowerCase())+"/"+encodeURIComponent(encodeURIComponent(number))+"/"+(version==="art_crop"?"art_crop":"normal")+(back?"-back":"")+".jpg";
- const backup=cachedUrl(c,version,back);
- const live=()=>current.get(img)===token && img.isConnected;
+ const subscriber={img,label,job:null,objectUrl:null};
+ current.set(img,subscriber);
  img.alt=label;
  img.title=label;
  img.loading="lazy";
  img.decoding="async";
  img.dataset.fallback="false";
- let retryTimer;
- function enqueue(){
-  if(!live())return;
-  pending.push({live,run});
-  pump();
- }
- function stop(temporary){
-  img.onerror=null;
+ img.onload=()=>{
+  if(!live(subscriber))return;
+  failures.delete(primary);
   img.onload=null;
-  img.dataset.fallback='unavailable';
-  img.title=label+(temporary?' — изображение временно недоступно':' — изображение недоступно');
-  img.src=unavailable;
- }
- async function run(){
-  let state=artAttempts.get(primary);
-  if(!state){
-   state={attempts:0,retryAt:0,permanent:false};
-   artAttempts.set(primary,state);
-  }
-  if(state.permanent)return stop(false);
-  if(state.attempts>=MAX_ART_ATTEMPTS||(state.attempts>0&&pageRetries>=MAX_PAGE_RETRIES)){
-   state.exhausted=true;
-   return stop(true);
-  }
-  if(state.retryAt>Date.now()){
-   clearTimeout(retryTimer);
-   retryTimer=setTimeout(enqueue,state.retryAt-Date.now());
-   return;
-  }
-  if(state.attempts>0)pageRetries++;
-  state.attempts++;
-  function refund(){
-   // Successful bytes discarded by a render don't use up the artwork's retry limit.
-   if(--state.attempts===0&&!state.permanent&&artAttempts.get(primary)===state)artAttempts.delete(primary);
-  }
-  function retry(){
-   const delay=1000*2**state.attempts;
-   const jitter=Math.floor(Math.random()*delay/2);
-   state.retryAt=Math.max(state.retryAt,Date.now()+delay+jitter);
-   if(!live())return;
-   if(state.attempts>=MAX_ART_ATTEMPTS||pageRetries>=MAX_PAGE_RETRIES){
-    state.exhausted=true;
-    return stop(true);
-   }
-   img.dataset.fallback='retrying';
-   img.title=label+' — повторная загрузка';
-   clearTimeout(retryTimer);
-   retryTimer=setTimeout(enqueue,state.retryAt-Date.now());
-  }
-  try{
-   const response=await fetch(backup,{signal:AbortSignal.timeout(20000)});
-   if(response.status===429 || (response.status===503 && response.headers.has('Retry-After')))cooldown(response.headers.get('Retry-After'));
-   if([400,404,410].includes(response.status)){
-    state.permanent=true;
-    if(live())stop(false);
-    return;
-   }
-   if(!response.ok)throw Error('HTTP '+response.status);
-   temporaryFailures=0;
-   const blob=await response.blob();
-   if(!live()){refund();return;}
-   const entry={url:URL.createObjectURL(blob),refund};
-   objectUrls.set(img,entry);
-   img.onload=()=>{
-    if(objectUrls.get(img)!==entry)return;
-    release(img);
-    if(artAttempts.get(primary)===state)artAttempts.delete(primary);
-   };
-   img.onerror=()=>{
-    if(objectUrls.get(img)!==entry)return;
-    release(img,true);
-    retry();
-   };
-   img.src=entry.url;
-  }catch{
-   if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
-   retry();
-  }
- }
- const previous=artAttempts.get(primary);
- if(previous?.permanent||previous?.exhausted){
-  stop(!previous.permanent);
-  return;
- }
- img.onload=null;
+  img.onerror=null;
+ };
  img.onerror=()=>{
+  if(!live(subscriber))return;
+  img.onload=null;
   img.onerror=null;
   img.dataset.fallback='true';
-  enqueue();
+  subscribe(subscriber,primary,cachedUrl(c,version,back));
  };
- // This assignment is intentional: it must happen immediately, not in an
- // IntersectionObserver callback. The browser handles offscreen laziness.
+ // Native lazy loading applies even when set() runs before the card is attached.
  img.src=primary;
 }
 window.MTG_CARD_IMAGES={set,exactUrl,proxyUrl,cachedUrl};

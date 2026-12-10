@@ -27,3 +27,22 @@ test('QA-014 card-meta excludes future cache entries without suppressing a refre
  expect(payload.unavailable).not.toContain('tst/1');
  expect(payload).toMatchObject({remaining:1,complete:false});
 });
+
+test('cold Storage miss loads through card-art and fills Storage',async({page,request})=>{
+ test.skip(!process.env.QA_LOCAL_API, 'Requires the isolated Supabase integration job');
+ const origin=process.env.QA_LOCAL_API;
+ const storageUrl=origin+'/storage/v1/object/public/mtg-art-cache/tst/1/art_crop.jpg';
+ await page.goto('/');
+ await expect(page.locator('#catalog article.card h3')).toHaveText('Race winner');
+ const cdnMiss=page.waitForResponse(r=>r.url()===storageUrl&&[400,404].includes(r.status()));
+ const proxy=page.waitForResponse(r=>r.url().startsWith(origin+'/functions/v1/card-art?')&&new URL(r.url()).searchParams.get('v')==='art_crop');
+ await page.locator('#galleryMode').click();
+ const [,response]=await Promise.all([cdnMiss,proxy]);
+ expect(response.status(),await response.text()).toBe(200);
+ expect(response.headers()['content-type']).toBe('image/png');
+ const art=page.locator('#catalog article.card img');
+ await expect.poll(()=>art.evaluate(img=>img.currentSrc.startsWith('blob:')&&img.complete&&img.naturalWidth===1)).toBe(true);
+ const stored=await request.get(storageUrl);
+ expect(stored.status()).toBe(200);
+ expect(await stored.body()).toEqual(await response.body());
+});
