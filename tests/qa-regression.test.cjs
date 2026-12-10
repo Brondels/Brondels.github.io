@@ -242,3 +242,76 @@ test('QA-001 admin accepts the SQL domain boundaries and rejects out-of-range va
   ...[{fetchedAt:Date.now()+86400000},{fetchedAt:1.5},{fetchedAt:'1'},{mv:1000000.5}].map(delta=>({...good,metadata:{x:{...meta,...delta}}}))
  ])assert.equal(validate(bad),false,JSON.stringify(bad));
 });
+
+
+test('QA-015 five DOM elements share one pending artwork request and all decode',async()=>{
+ const images=[];
+ let calls=0, finish;
+ const pending=new Promise(resolve=>{finish=resolve;});
+ const {MTG_CARD_IMAGES:artwork}=loadScript('card-images.js',{URLSearchParams,URL,AbortSignal,setTimeout,clearTimeout,
+  fetch:async()=>{calls++;await pending;return new Response(new Blob(['image']));}
+ });
+ for(let i=0;i<5;i++){
+  const img={dataset:{},isConnected:true};
+  artwork.set(img,{s:'TST',c:'42',f:i%2?'*F*':''});
+  img.onerror();
+  images.push(img);
+ }
+ finish();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,1,'duplicate artwork must use exactly one proxy fetch');
+ assert.ok(images.every(img=>img.src.startsWith('blob:')),'every subscriber must receive the image');
+ for(const img of images)img.onload();
+});
+
+for(const status of [404,503]){
+ test('QA-016 Storage can recover after proxy '+(status===404?'404':'retry exhaustion'),async()=>{
+  let now=100000, nextTimer=0, calls=0;
+  const timers=new Map();
+  const fakeDate=class extends Date { static now(){return now;} };
+  const {MTG_CARD_IMAGES:artwork}=loadScript('card-images.js',{
+   Date:fakeDate,URLSearchParams,URL,AbortSignal,
+   setTimeout(fn,delay){timers.set(++nextTimer,{when:now+delay,fn});return nextTimer;},
+   clearTimeout(timer){timers.delete(timer);},
+   fetch:async()=>{calls++;return new Response(null,{status});}
+  });
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  function render(){
+   const img={dataset:{},isConnected:true};
+   artwork.set(img,{s:'TST',c:'42'});return img;
+  }
+  async function advance(to){
+   for(;;){
+    const next=[...timers].sort((a,b)=>a[1].when-b[1].when)[0];
+    if(!next||next[1].when>to)break;
+    now=next[1].when;timers.delete(next[0]);next[1].fn();await flush();
+   }
+   now=to;
+  }
+  const first=render();
+  const storageUrl=first.src;
+  first.onerror();
+  await flush();await advance(130000);
+  const attempts=status===404?1:4;
+  assert.equal(calls,attempts);
+  assert.match(first.src,/^data:/);
+
+  const stillMissing=render();
+  assert.equal(stillMissing.src,storageUrl,'negative proxy state must not suppress the primary Storage GET');
+  stillMissing.onerror();
+  await flush();
+  assert.match(stillMissing.src,/^data:/);
+  assert.equal(calls,attempts,'a second CDN miss still observes the negative proxy cache');
+
+  const recovered=render();
+  assert.equal(recovered.src,storageUrl);
+  recovered.onload?.();
+  assert.equal(recovered.dataset.fallback,'false');
+  const removedAgain=render();
+  removedAgain.onerror();
+  await flush();
+  assert.equal(calls,attempts+1,'a CDN hit invalidates the corresponding proxy failure');
+  removedAgain.isConnected=false;
+  await advance(160000);
+ });
+}
