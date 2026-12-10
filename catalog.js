@@ -29,7 +29,7 @@ return result;
 }
 let renderPending=false;
 function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(()=>{renderPending=false;render();});}
-function render(){renderListFeedback();app.filtered=groupCards();app.shown=0;byId('catalog').replaceChildren();const pending=!app.listMode&&metadataFilterActive()&&MTG_FILTER_META.missing(app.cards,app.metadata).length>0;byId('empty').textContent=pending?'Характеристики карт загружаются. Результаты будут появляться по мере загрузки.':'По вашему запросу карты не найдены.';byId('empty').hidden=app.filtered.length!==0;appendCards();}
+function render(){renderListFeedback();app.filtered=groupCards();app.shown=0;byId('catalog').replaceChildren();const pending=!app.listMode&&metadataFilterActive()&&MTG_FILTER_META.missing(app.cards,app.metadata).length>0;byId('empty').textContent=pending?'Результаты неполные: характеристики части изданий пока недоступны.':'По вашему запросу карты не найдены.';byId('empty').hidden=app.filtered.length!==0&&!pending;appendCards();}
 function appendCards(){const end=Math.min(app.shown+72,app.filtered.length);const fragment=document.createDocumentFragment();for(const group of app.filtered.slice(app.shown,end)){
 const first=group[0],all=(nameIndex.get(first.n.toLocaleLowerCase())||[]);
 const card=node('article','card');
@@ -73,16 +73,24 @@ function refresh(isUpdate=false){
    const data=rows[0];
    if(!data||!data.payload||!Array.isArray(data.payload.cards))throw new Error('Коллекция пока не опубликована');
    if(data.revision!==app.revision){
-    app.revision=data.revision;
+    if(!Number.isSafeInteger(data.revision)||data.revision<0)throw Error('Некорректная версия коллекции');
+    const previous={...app};
+    const previousSet=byId('set').value;
+    try{
     app.cards=data.payload.cards;
     app.metadata=data.payload.metadata||{};
     MTG_FILTER_META.seed(app.cards,app.metadata);
     updateStats();fillSets();render();
+    app.revision=data.revision;
+    }catch(error){
+     Object.assign(app,previous);
+     updateStats();fillSets();byId('set').value=previousSet;refreshEditionPicker();render();
+     throw error;
+    }
     setStatus((isUpdate?'Коллекция обновлена':'Коллекция загружена')+' · '+app.cards.length.toLocaleString('ru-RU')+' позиций');
    }
   }catch(e){
-   if(app.revision<0)setStatus(e.message,true);
-   else console.warn('Не удалось обновить коллекцию:',e);
+   setStatus(app.revision<0?e.message:'Не удалось обновить коллекцию: '+e.message,true);
   }
  })().finally(()=>{fullRefreshTask=null;});
  return fullRefreshTask;

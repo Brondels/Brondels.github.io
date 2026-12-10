@@ -41,3 +41,21 @@ test('mobile catalog has no horizontal overflow',async({page})=>{
  await expect(page.locator('#search')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+test('QA-012 retries the same revision after initial render fails',async({page})=>{
+ await fixture(page);
+ await page.addInitScript(()=>{
+  const original=Element.prototype.replaceChildren;
+  Element.prototype.replaceChildren=function(...args){
+   if(this.id==='catalog'){
+    Element.prototype.replaceChildren=original;
+    throw Error('fixture render failure');
+   }
+   return original.apply(this,args);
+  };
+ });
+ await page.goto('/');
+ await expect(page.locator('#status')).toContainText('fixture render failure');
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(page.locator('#catalog article.card')).toHaveCount(2);
+ await expect(page.locator('#status')).toContainText('Коллекция загружена');
+});

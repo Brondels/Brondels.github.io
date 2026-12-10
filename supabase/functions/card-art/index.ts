@@ -13,7 +13,8 @@ function cleanNumber(raw: string) {
   return value;
 }
 const client = createClient(PROJECT_URL, SECRET, { auth: { persistSession: false, autoRefreshToken: false } });
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,HEAD,OPTIONS", "Access-Control-Allow-Headers": "content-type", "X-Content-Type-Options": "nosniff" };
+class MissingArtwork extends Error {}
+const cors = { "Access-Control-Expose-Headers":"Retry-After", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,HEAD,OPTIONS", "Access-Control-Allow-Headers": "content-type", "X-Content-Type-Options": "nosniff" };
 const safe = (body: string, status = 400) => new Response(body, { status, headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 // Best-effort per-worker abuse control: a global limit needs WAF/Redis.
 const RATE_PER_MINUTE=480, RATE_PER_HOUR=3200, RATE_TRACKED_IPS=4096;
@@ -122,6 +123,7 @@ Deno.serve(async (req:Request) => {
           await client.rpc("scryfall_cooldown",{seconds});
           throw new RateLimit(seconds);
         }
+        if(response.status===404||response.status===410)throw new MissingArtwork();
         if(!response.ok)throw new Error("Upstream image unavailable ("+response.status+")");
         const contentType=(response.headers.get("content-type")||"").split(";")[0].trim();
         if(!["image/jpeg","image/webp","image/png"].includes(contentType))throw new Error("Unexpected upstream content");
@@ -145,6 +147,7 @@ Deno.serve(async (req:Request) => {
       if(singleFlight.get(key)===task)singleFlight.delete(key);
     }
   } catch(e) {
+    if(e instanceof MissingArtwork)return safe('Artwork not found',404);
     if(e instanceof RateLimit)return new Response("Try again later",{status:429,headers:{...cors,"Cache-Control":"no-store","Retry-After":String(e.seconds)}});
     console.error("Artwork cache error", e instanceof Error ? e.message : String(e));
     return safe("Image temporarily unavailable",503);

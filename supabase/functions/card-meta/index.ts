@@ -9,7 +9,8 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GE
 const response=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...extra}});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const idOf=c=>String(c.s||"").toLowerCase()+"/"+String(c.c||"").toLowerCase();
-const hasMeta=m=>m&&Array.isArray(m.colors)&&Array.isArray(m.identity)&&typeof m.type==="string"&&typeof m.rarity==="string"&&typeof m.mv==="number";
+const validColors = (colors: any) => Array.isArray(colors) && colors.length <= 5 && new Set(colors).size === colors.length && colors.every((color: any) => ['W','U','B','R','G'].includes(color));
+const hasMeta = (m: any) => m && validColors(m.colors) && validColors(m.identity) && typeof m.type === 'string' && m.type.trim().length > 0 && ['common','uncommon','rare','mythic','special','bonus'].includes(m.rarity) && Number.isFinite(m.mv) && m.mv >= 0 && (m.fetchedAt === undefined || (Number.isSafeInteger(m.fetchedAt) && m.fetchedAt >= 0));
 const normalize=d=>{
   const faces=Array.isArray(d.card_faces)?d.card_faces:[];
   return {colors:Array.isArray(d.colors)?d.colors:[...new Set(faces.flatMap(f=>Array.isArray(f.colors)?f.colors:[]))],

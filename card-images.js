@@ -6,10 +6,26 @@
 "use strict";
 const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
 const current=new WeakMap();
+const objectUrls=new WeakMap();
 let sequence=0;
-let lastFallback=0;
-let fallbackFailures=0;
-let fallbackBlockedUntil=0;
+const pending=[];
+let active=0, blockedUntil=0, wakeTimer;
+function pump(){
+ clearTimeout(wakeTimer);
+ while(active<4 && pending.length){
+  const wait=blockedUntil-Date.now();
+  if(wait>0){wakeTimer=setTimeout(pump,wait);return;}
+  const next=pending.shift();
+  if(!next.live())continue;
+  active++;
+  next.run().finally(()=>{active--;pump();});
+ }
+}
+function cooldown(header){
+ const seconds=Number(header);
+ const delay=header && Number.isFinite(seconds)?seconds*1000:Date.parse(header)-Date.now();
+ blockedUntil=Math.max(blockedUntil, Date.now()+(Number.isFinite(delay)?Math.max(1000,delay):2000));
+}
 function exactUrl(c,kind="normal",back=false){
  const set=encodeURIComponent(String(c.s||"").toLowerCase());
  const number=encodeURIComponent(String(c.c||""));
@@ -39,44 +55,61 @@ function missingArt(){
 }
 const unavailable=missingArt();
 function set(img,c,version="normal",back=false){
+ const previous=objectUrls.get(img);
+ if(previous){URL.revokeObjectURL(previous);objectUrls.delete(img);}
  const token=++sequence;
  current.set(img,token);
  const label=String(c.n||"Карта")+" ("+String(c.s||"").toUpperCase()+" #"+String(c.c||"")+")";
  const number=String(c.c||"").trim().toLowerCase();
  const primary=BASE.replace("/functions/v1/card-art","/storage/v1/object/public/mtg-art-cache/")+encodeURIComponent(String(c.s||"").toLowerCase())+"/"+encodeURIComponent(encodeURIComponent(number))+"/"+(version==="art_crop"?"art_crop":"normal")+(back?"-back":"")+".jpg";
  const backup=cachedUrl(c,version,back);
- let stage=0;
+ const live=()=>current.get(img)===token && img.isConnected;
  img.alt=label;
  img.title=label;
  img.loading="lazy";
  img.decoding="async";
  img.dataset.fallback="false";
- function unavailableImage(){
-  if(current.get(img)!==token)return;
-  img.onload=null;
-  img.onerror=null;
-  img.dataset.fallback="unavailable";
-  img.title=label+" — изображение недоступно";
-  img.src=unavailable;
+ let failures=0;
+ function enqueue(){
+  if(!live())return;
+  pending.push({live,run});
+  pump();
  }
- img.onload=()=>{
-  if(current.get(img)!==token)return;
-  img.title=label+(stage===1?" — резервное изображение":"");
-  if(stage===1){fallbackFailures=Math.max(0,fallbackFailures-1);}
- };
- let retries=0;
+ async function run(){
+  try{
+   const response=await fetch(backup,{signal:AbortSignal.timeout(20000)});
+   if(response.status===429 || (response.status===503 && response.headers.has('Retry-After')))cooldown(response.headers.get('Retry-After'));
+   if(!live())return;
+   if([400,404,410].includes(response.status)){
+    img.onerror=null;
+    img.dataset.fallback='unavailable';
+    img.title=label+' — изображение недоступно';
+    img.src=unavailable;
+    return;
+   }
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const blob=await response.blob();
+   if(!live())return;
+   const objectUrl=URL.createObjectURL(blob);
+   objectUrls.set(img,objectUrl);
+   const release=()=>{URL.revokeObjectURL(objectUrl);objectUrls.delete(img);};
+   img.onload=()=>{release();img.onload=null;};
+   img.onerror=()=>{release();retry();};
+   img.src=objectUrl;
+  }catch{retry();}
+ }
+ function retry(){
+  if(!live())return;
+  failures++;
+  img.dataset.fallback='retrying';
+  img.title=label+' — повторная загрузка';
+  setTimeout(enqueue,Math.min(60000,1000*2**Math.min(failures,6)));
+ }
+ img.onload=null;
  img.onerror=()=>{
-  if(current.get(img)!==token)return;
-  if(stage===1){fallbackFailures++;if(fallbackFailures>=3)fallbackBlockedUntil=Date.now()+60000;}
-  if(retries>=3){unavailableImage();return;}
-  const delay=retries===0?0:Math.min(60000,2000*Math.pow(4,retries-1));
-  retries++;stage=1;img.dataset.fallback="true";
-  const start=Math.max(Date.now()+delay,lastFallback+550,fallbackBlockedUntil);
-  lastFallback=start;
-  setTimeout(()=>{
-   if(current.get(img)!==token||!img.isConnected)return;
-   img.src=backup+(retries>1?"&retry="+retries:"");
-  },Math.max(0,start-Date.now()));
+  img.onerror=null;
+  img.dataset.fallback='true';
+  enqueue();
  };
  // This assignment is intentional: it must happen immediately, not in an
  // IntersectionObserver callback. The browser handles offscreen laziness.

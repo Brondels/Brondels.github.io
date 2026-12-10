@@ -57,21 +57,46 @@ test('QA-003 uses known characteristics in a legacy snapshot', () => {
  assert.equal(filters.missing([card], snapshot).length, 1);
 });
 
-test('QA-002 retries a transient proxy error and then displays recovered artwork', () => {
- const timers = [];
- const { MTG_CARD_IMAGES: artwork } = loadScript('card-images.js', {
-  URLSearchParams, setTimeout: callback => timers.push(callback),
+test('QA-011 list search resolves either face and numeric names with quantities', () => {
+ const parser=loadScript('list-search.js').MTG_LIST_SEARCH;
+ const cards=[{n:'Fire // Ice',q:3},{n:'1996 World Champion',q:1}];
+ for(const [input,index] of [['Ice',0],['Fire',0],['Fire // Ice',0],['1996 World Champion',1],['2 1996 World Champion',1]]){
+  const items=parser.read(input);
+  assert.equal(parser.matches(cards[index],items),true);
+  assert.equal(parser.results(items,cards).found[0]?.qty,cards[index].q);
+ }
+});
+
+test('QA-002 cold batch starts four at once and drains 72 without fixed time slots',async()=>{
+ let active=0,peak=0,calls=0;
+ const artwork=loadScript('card-images.js',{URLSearchParams,URL,AbortSignal,setTimeout,clearTimeout,
+  fetch:async()=>{calls++;peak=Math.max(peak,++active);await Promise.resolve();active--;return new Response(new Blob(['image']));}
+ }).MTG_CARD_IMAGES;
+ const images=Array.from({length:72},(_,c)=>{
+  const img={dataset:{},isConnected:true};
+  artwork.set(img,{s:'TST',c:String(c)});img.onerror();return img;
  });
- const image = { dataset: {}, isConnected: true };
- artwork.set(image, { n: 'Sol Ring', s: 'CMM', c: '396' });
- assert.match(image.src, /storage\/v1\/object\/public/);
- image.onerror();
- timers.shift()();
- assert.match(image.src, /functions\/v1\/card-art/);
- image.onerror();
- timers.shift()();
- assert.match(image.src, /&retry=2$/);
- image.onload();
- assert.equal(image.dataset.fallback, 'true');
- assert.equal(timers.length, 0);
+ assert.equal(calls,4);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(peak,4);assert.equal(calls,72);
+ for(const img of images){assert.match(img.src,/^blob:/);img.onload();}
+});
+
+test('QA-003 negative cache preserves unknown state and cooldown resumes',async()=>{
+ let requests=0;
+ const messages=[];
+ const card={s:'ABC',c:'1'};
+ const loaded=loadScript('card-filters.js',{document:{getElementById:()=>({})},AbortSignal,
+  setTimeout:cb=>cb(),fetch:async()=>({ok:true,json:async()=>++requests===1?
+   {metadata:{},cooldown:true,retryAfterMs:2000,remaining:1}:
+   {metadata:{},unavailable:['abc/1'],remaining:0,complete:true}})
+ });
+ loaded.MTG_CONFIG={url:'https://fixture.invalid'};
+ const filters=loaded.MTG_FILTER_META;
+ await filters.ensure([card],{},s=>messages.push(s));
+ assert.equal(requests,2);assert.equal(filters.missing([card],{}).length,1);
+ assert.match(messages.at(-1),/недоступных/);
+ await filters.ensure([card],{},s=>messages.push(s));assert.equal(requests,2);
+ const bad={colors:[{}],identity:[],type:'Artifact',rarity:'rare',mv:1,fetchedAt:Date.now()};
+ assert.equal(filters.missing([card],{'abc/1':bad}).length,1);
 });
