@@ -1,0 +1,594 @@
+{
+  "tables": [
+    {
+      "schema": "public",
+      "name": "collection_public",
+      "rls": true,
+      "force_rls": false,
+      "columns": "id integer NOT NULL, payload jsonb NOT NULL, revision integer DEFAULT 0 NOT NULL",
+      "constraints": "CHECK ((id = 1)), PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "name": "collection_owner",
+      "rls": true,
+      "force_rls": false,
+      "columns": "id integer NOT NULL, user_id uuid NOT NULL",
+      "constraints": "CHECK ((id = 1)), PRIMARY KEY (id), FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT, UNIQUE (user_id)"
+    },
+    {
+      "schema": "public",
+      "name": "collection_private",
+      "rls": true,
+      "force_rls": false,
+      "columns": "id integer NOT NULL, payload jsonb NOT NULL, revision integer DEFAULT 0 NOT NULL",
+      "constraints": "CHECK ((id = 1)), PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "name": "card_metadata_cache",
+      "rls": true,
+      "force_rls": false,
+      "columns": "id smallint DEFAULT 1 NOT NULL, metadata jsonb DEFAULT '{}'::jsonb NOT NULL, not_found jsonb DEFAULT '{}'::jsonb NOT NULL, lease_until timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL, next_fetch_at timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL, updated_at timestamp with time zone DEFAULT now() NOT NULL",
+      "constraints": "CHECK ((id = 1)), PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "name": "scryfall_gate",
+      "rls": true,
+      "force_rls": false,
+      "columns": "id integer NOT NULL, next_at timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL",
+      "constraints": "CHECK ((id = 1)), PRIMARY KEY (id)"
+    },
+    {
+      "schema": "public",
+      "name": "card_art_leases",
+      "rls": true,
+      "force_rls": false,
+      "columns": "key text NOT NULL, token uuid NOT NULL, expires_at timestamp with time zone NOT NULL",
+      "constraints": "PRIMARY KEY (key)"
+    }
+  ],
+  "policies": [
+    {
+      "schemaname": "public",
+      "tablename": "collection_public",
+      "policyname": "any visitor may read public snapshot",
+      "permissive": "PERMISSIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "collection_owner",
+      "policyname": "owner can see their identity",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "collection_private",
+      "policyname": "owner can read private snapshot",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "( SELECT is_collection_owner() AS is_collection_owner)",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "card_metadata_cache",
+      "policyname": "Visitors can read cached card characteristics",
+      "permissive": "PERMISSIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "SELECT",
+      "qual": "(id = 1)",
+      "with_check": null
+    }
+  ],
+  "table_grants": [
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "anon",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_public",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_owner",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "collection_private",
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_metadata_cache",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "scryfall_gate",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "table_schema": "public",
+      "table_name": "card_art_leases",
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    }
+  ],
+  "function_grants": [
+    {
+      "schema": "public",
+      "signature": "is_collection_owner()",
+      "role": "service_role",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "is_collection_owner()",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "is_collection_owner()",
+      "role": "authenticated",
+      "allowed": true
+    },
+    {
+      "schema": "mtg_internal",
+      "signature": "mtg_internal.public_snapshot(jsonb)",
+      "role": "service_role",
+      "allowed": false
+    },
+    {
+      "schema": "mtg_internal",
+      "signature": "mtg_internal.public_snapshot(jsonb)",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "mtg_internal",
+      "signature": "mtg_internal.public_snapshot(jsonb)",
+      "role": "authenticated",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "publish_collection(jsonb,integer)",
+      "role": "service_role",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "publish_collection(jsonb,integer)",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "publish_collection(jsonb,integer)",
+      "role": "authenticated",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_take()",
+      "role": "service_role",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_take()",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_take()",
+      "role": "authenticated",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_cooldown(integer)",
+      "role": "service_role",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_cooldown(integer)",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "scryfall_cooldown(integer)",
+      "role": "authenticated",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "claim_card_art(text,uuid)",
+      "role": "service_role",
+      "allowed": true
+    },
+    {
+      "schema": "public",
+      "signature": "claim_card_art(text,uuid)",
+      "role": "anon",
+      "allowed": false
+    },
+    {
+      "schema": "public",
+      "signature": "claim_card_art(text,uuid)",
+      "role": "authenticated",
+      "allowed": false
+    }
+  ],
+  "storage": [
+    {
+      "id": "mtg-art-cache",
+      "public": true,
+      "file_size_limit": 5242880,
+      "allowed_mime_types": [
+        "image/jpeg",
+        "image/webp",
+        "image/png"
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "schemaname": "public",
+      "tablename": "collection_public",
+      "indexname": "collection_public_pkey",
+      "indexdef": "CREATE UNIQUE INDEX collection_public_pkey ON public.collection_public USING btree (id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "collection_owner",
+      "indexname": "collection_owner_pkey",
+      "indexdef": "CREATE UNIQUE INDEX collection_owner_pkey ON public.collection_owner USING btree (id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "collection_owner",
+      "indexname": "collection_owner_user_id_key",
+      "indexdef": "CREATE UNIQUE INDEX collection_owner_user_id_key ON public.collection_owner USING btree (user_id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "collection_private",
+      "indexname": "collection_private_pkey",
+      "indexdef": "CREATE UNIQUE INDEX collection_private_pkey ON public.collection_private USING btree (id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "card_metadata_cache",
+      "indexname": "card_metadata_cache_pkey",
+      "indexdef": "CREATE UNIQUE INDEX card_metadata_cache_pkey ON public.card_metadata_cache USING btree (id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "scryfall_gate",
+      "indexname": "scryfall_gate_pkey",
+      "indexdef": "CREATE UNIQUE INDEX scryfall_gate_pkey ON public.scryfall_gate USING btree (id)"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "card_art_leases",
+      "indexname": "card_art_leases_pkey",
+      "indexdef": "CREATE UNIQUE INDEX card_art_leases_pkey ON public.card_art_leases USING btree (key)"
+    }
+  ],
+  "schema_grants": [
+    {
+      "nspname": "public",
+      "rolname": "authenticated",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "public",
+      "rolname": "anon",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "public",
+      "rolname": "service_role",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "storage",
+      "rolname": "authenticated",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "storage",
+      "rolname": "anon",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "storage",
+      "rolname": "service_role",
+      "usage": true,
+      "can_create": false
+    },
+    {
+      "nspname": "mtg_internal",
+      "rolname": "authenticated",
+      "usage": false,
+      "can_create": false
+    },
+    {
+      "nspname": "mtg_internal",
+      "rolname": "anon",
+      "usage": false,
+      "can_create": false
+    },
+    {
+      "nspname": "mtg_internal",
+      "rolname": "service_role",
+      "usage": false,
+      "can_create": false
+    }
+  ]
+}
