@@ -374,7 +374,7 @@ dialog{overscroll-behavior:contain}
  </form>
  <p id="mfaEnrollStatus" role="status"></p>
 </dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js?v=3"></script><script src="../card-images.js?v=9"></script><script src="../list-search.js"></script><script src="drafts.js?v=1"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js?v=4"></script><script src="../card-images.js?v=9"></script><script src="../list-search.js"></script><script src="drafts.js?v=1"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
 function validCard(c){return c&&typeof c.n==='string'&&c.n.trim()&&typeof c.s==='string'&&c.s.trim()&&typeof c.c==='string'&&c.c.trim()&&['','*F*','*E*'].includes(c.f)&&Number.isSafeInteger(c.q)&&c.q>0;}
 
 function mergeCards(){const m=new Map();for(const c of cards){const k=key(c);if(m.has(k))m.get(k).q+=c.q;else m.set(k,{...c});}cards.splice(0,cards.length,...m.values());}
@@ -583,28 +583,19 @@ $('logout').onclick=async()=>{if(dirty&&!confirm('Есть неопублико�
 $('hidevalue').onchange=()=>{hidePrices=$('hidevalue').checked;markDirty()};
 $('publish').onclick=async()=>{if(!owner||running)return alert('Дождись загрузки цен');const {error}=await cloud.rpc('publish_collection',{p:snapshot(),expected:revision});if(error)return alert('Не опубликовано: '+error.message+'\nЧерновик остаётся сохранённым на этом устройстве.');revision++;dirty=false;clearDraft();$('cloudstatus').textContent='Опубликовано '+new Date().toLocaleTimeString();};
 
+// Shared card characteristics live in Supabase; loading them is not an edit
+// to the owner's private collection and should not create a dirty draft.
 let adminMetadataLoading=false;
-function syncMetadataFromCache(){
- let changed=false;
- for(const c of cards){
-  const k=key(c),m=MTG_FILTER_META.get(c,metadata);
-  if(m && (metadata[k]!==m || !Array.isArray(metadata[k]?.identity))){
-   if(JSON.stringify(metadata[k])!==JSON.stringify(m)){metadata[k]=m;changed=true;}
-  }
- }
- if(changed && owner)markDirty();
- return changed;
-}
 function startAdminMetadataLoad(){
  if(adminMetadataLoading||!owner||!cards.length)return;
- syncMetadataFromCache();
+ MTG_FILTER_META.seed(cards,metadata);
  const count=MTG_FILTER_META.missing(cards,metadata).length;
  if(!count){render();return;}
  adminMetadataLoading=true;
- MTG_FILTER_META.ensure(cards,metadata,
+ MTG_FILTER_META.ensure(cards,null,
   msg=>{$('progress').textContent=msg;},
-  ()=>{syncMetadataFromCache();render();}
- ).then(()=>{adminMetadataLoading=false;syncMetadataFromCache();render();$('progress').textContent='Характеристики карт загружены. Нажми «Опубликовать изменения», чтобы они были доступны друзьям.';})
+  ()=>{render();}
+ ).then(()=>{adminMetadataLoading=false;render();$('progress').textContent='Характеристики доступны через общий кеш.';})
  .catch(e=>{adminMetadataLoading=false;$('progress').textContent='Не удалось загрузить характеристики: '+e.message;});
 }
 async function init(){
