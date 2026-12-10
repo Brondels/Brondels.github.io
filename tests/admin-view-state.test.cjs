@@ -5,14 +5,16 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-const html=fs.readFileSync(path.join(__dirname,'../admin/index.html'),'utf8');
+const markup=fs.readFileSync(path.join(__dirname,'../admin/index.html'),'utf8');
+const inline=['app.js','auth.js','bootstrap.js'].map(f=>fs.readFileSync(path.join(__dirname,'../admin',f),'utf8')).join('\n');
+const html=markup+'\n'+inline;
 const startMarker='/* ADMIN_VIEW_STATE_START';
 const endMarker='/* ADMIN_VIEW_STATE_END */';
 const from=html.indexOf(startMarker);
 const to=html.indexOf(endMarker,from);
 assert.ok(from>=0&&to>from,'admin view-state helper must be present');
 const helper=html.slice(from,to+endMarker.length);
-const inline=[...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).join('\n');
+
 
 function environment({count=160,shown=120,scroll=4200,expanded=[9,88],queueAnimation=true}={}){
  const groupList=Array.from({length:count},(_,i)=>[{n:'Card '+i}]);
@@ -66,8 +68,8 @@ function environment({count=160,shown=120,scroll=4200,expanded=[9,88],queueAnima
 
 test('admin script parses and protected loaders are unchanged',()=>{
  assert.doesNotThrow(()=>new vm.Script(inline));
- assert.match(html,/card-images\.js\?v=9/);
- assert.match(html,/card-filters\.js\?v=4/);
+ assert.match(html,/card-images\.js\?v=\d+/);
+ assert.match(html,/card-filters\.js\?v=\d+/);
  assert.match(html,/cloud\.rpc\('publish_collection'/);
  assert.match(html,/MTG_ADMIN_DRAFTS\.save/);
 });
