@@ -10,7 +10,9 @@ function node(tag,klass,value){const n=document.createElement(tag);if(klass)n.cl
 function setImage(img,card,version,back=false){MTG_CARD_IMAGES.set(img,card,version,back);}
 function updateStats(){const names=new Set(app.cards.map(c=>c.n.toLocaleLowerCase()));byId('collectionStats').textContent=names.size.toLocaleString('ru-RU')+' названий · '+sumQty(app.cards).toLocaleString('ru-RU')+' карт';}
 function fillSets(){const el=byId('set');const previous=el.value;el.replaceChildren(new Option('Все издания','all'));const codes=[...new Set(app.cards.map(c=>String(c.s||'').toUpperCase()))].sort();for(const code of codes)el.add(new Option(code,code));el.value=codes.includes(previous)?previous:'all';refreshEditionPicker();}
-function groupCards(){const q=byId('search').value.toLocaleLowerCase().trim(),listItems=app.listMode?MTG_LIST_SEARCH.read(byId('listText').value):null,set=byId('set').value,offer=byId('offer').value;const characteristics={color:byId('color').value,identity:byId('identity').value,type:byId('type').value,rarity:byId('rarity').value,colorCombo:MTG_FILTER_META.comboValue('color'),identityCombo:MTG_FILTER_META.comboValue('identity')};
+let nameIndex=new Map();
+function groupCards(){nameIndex=new Map();for(const c of app.cards){const k=c.n.toLocaleLowerCase();if(!nameIndex.has(k))nameIndex.set(k,[]);nameIndex.get(k).push(c);}
+const q=byId('search').value.toLocaleLowerCase().trim(),listItems=app.listMode?MTG_LIST_SEARCH.read(byId('listText').value):null,set=byId('set').value,offer=byId('offer').value;const characteristics={color:byId('color').value,identity:byId('identity').value,type:byId('type').value,rarity:byId('rarity').value,colorCombo:MTG_FILTER_META.comboValue('color'),identityCombo:MTG_FILTER_META.comboValue('identity')};
 const filtered=app.cards.filter(c=>{
 if(app.listMode?!MTG_LIST_SEARCH.matches(c,listItems):!(c.n+' '+c.s+' '+c.c).toLocaleLowerCase().includes(q))return false;
 if(!app.listMode&&set!=='all'&&String(c.s).toUpperCase()!==set)return false;
@@ -29,7 +31,7 @@ let renderPending=false;
 function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(()=>{renderPending=false;render();});}
 function render(){renderListFeedback();app.filtered=groupCards();app.shown=0;byId('catalog').replaceChildren();const pending=!app.listMode&&metadataFilterActive()&&MTG_FILTER_META.missing(app.cards,app.metadata).length>0;byId('empty').textContent=pending?'Характеристики карт загружаются. Результаты будут появляться по мере загрузки.':'По вашему запросу карты не найдены.';byId('empty').hidden=app.filtered.length!==0;appendCards();}
 function appendCards(){const end=Math.min(app.shown+72,app.filtered.length);const fragment=document.createDocumentFragment();for(const group of app.filtered.slice(app.shown,end)){
-const first=group[0],all=app.cards.filter(c=>c.n.toLocaleLowerCase()===first.n.toLocaleLowerCase());
+const first=group[0],all=(nameIndex.get(first.n.toLocaleLowerCase())||[]);
 const card=node('article','card');
 card.append(node('div','card-tag','×'+sumQty(all)+' · '+all.length+' вариант(а)'));
 const art=node('button','card-art');art.type='button';art.setAttribute('aria-label','Открыть все варианты: '+first.n);const img=node('img');setImage(img,first,app.mode==='gallery'?'art_crop':'normal');art.append(img);art.onclick=()=>openCard(first.n);card.append(art);
@@ -40,7 +42,7 @@ fragment.append(card);
 }
 byId('catalog').append(fragment);app.shown=end;byId('more').hidden=end>=app.filtered.length;}
 function mode(next){app.mode=next;document.body.classList.toggle('mode-gallery',next==='gallery');document.body.classList.toggle('mode-catalog',next==='catalog');byId('galleryMode').setAttribute('aria-pressed',String(next==='gallery'));byId('catalogMode').setAttribute('aria-pressed',String(next==='catalog'));render();}
-function openCard(name){const variants=app.cards.filter(c=>c.n.toLocaleLowerCase()===name.toLocaleLowerCase());if(!variants.length)return;app.opened=name;byId('dialogTitle').textContent=name;byId('dialogMeta').textContent=variants.length+' вариант(а) · '+sumQty(variants)+' экземпляров';const container=byId('versions');container.replaceChildren();for(const c of variants){
+function openCard(name){const variants=(nameIndex.get(name.toLocaleLowerCase())||[]);if(!variants.length)return;app.opened=name;byId('dialogTitle').textContent=name;byId('dialogMeta').textContent=variants.length+' вариант(а) · '+sumQty(variants)+' экземпляров';const container=byId('versions');container.replaceChildren();for(const c of variants){
 const tile=node('article','version');const img=node('img');setImage(img,c,'normal');tile.append(img);
 tile.append(node('strong','',c.s.toUpperCase()+' #'+c.c));
 const badges=node('small',c.f?'foil':'',finish(c)+' · ×'+c.q+' экземпляров');tile.append(badges);
