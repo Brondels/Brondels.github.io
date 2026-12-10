@@ -108,7 +108,10 @@ function set(img,c,version="normal",back=false){
    artAttempts.set(primary,state);
   }
   if(state.permanent)return stop(false);
-  if(state.attempts>=MAX_ART_ATTEMPTS||(state.attempts>0&&pageRetries>=MAX_PAGE_RETRIES))return stop(true);
+  if(state.attempts>=MAX_ART_ATTEMPTS||(state.attempts>0&&pageRetries>=MAX_PAGE_RETRIES)){
+   state.exhausted=true;
+   return stop(true);
+  }
   if(state.retryAt>Date.now()){
    clearTimeout(retryTimer);
    retryTimer=setTimeout(enqueue,state.retryAt-Date.now());
@@ -125,7 +128,10 @@ function set(img,c,version="normal",back=false){
    const jitter=Math.floor(Math.random()*delay/2);
    state.retryAt=Math.max(state.retryAt,Date.now()+delay+jitter);
    if(!live())return;
-   if(state.attempts>=MAX_ART_ATTEMPTS||pageRetries>=MAX_PAGE_RETRIES)return stop(true);
+   if(state.attempts>=MAX_ART_ATTEMPTS||pageRetries>=MAX_PAGE_RETRIES){
+    state.exhausted=true;
+    return stop(true);
+   }
    img.dataset.fallback='retrying';
    img.title=label+' — повторная загрузка';
    clearTimeout(retryTimer);
@@ -160,6 +166,11 @@ function set(img,c,version="normal",back=false){
    if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
    retry();
   }
+ }
+ const previous=artAttempts.get(primary);
+ if(previous?.permanent||previous?.exhausted){
+  stop(!previous.permanent);
+  return;
  }
  img.onload=null;
  img.onerror=()=>{

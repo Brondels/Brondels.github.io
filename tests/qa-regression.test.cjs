@@ -169,7 +169,7 @@ test('QA-002 outage has jitter and a per-artwork and page-wide limit through rer
  }
  function render(number){
   const img={dataset:{},isConnected:true};
-  artwork.set(img,{s:'TST',c:String(number)});img.onerror();return img;
+  artwork.set(img,{s:'TST',c:String(number)});img.onerror?.();return img;
  }
 
  let img=render(1);
@@ -184,7 +184,11 @@ test('QA-002 outage has jitter and a per-artwork and page-wide limit through rer
  await flush();await advance(700000);
  assert.equal(requests.length,4);
  assert.equal(img.dataset.fallback,'unavailable');
- for(let i=0;i<5;i++){render(1);await flush();}
+ for(let i=0;i<5;i++){
+  const rerendered=render(1);
+  assert.match(rerendered.src,/^data:/);
+  await flush();
+ }
  assert.equal(requests.length,4);
 
  for(let number=2;number<=25;number++)render(number);
