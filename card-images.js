@@ -64,23 +64,18 @@ function set(img,c,version="normal",back=false){
   img.title=label+(stage===1?" — резервное изображение":"");
   if(stage===1){fallbackFailures=Math.max(0,fallbackFailures-1);}
  };
+ let retries=0;
  img.onerror=()=>{
   if(current.get(img)!==token)return;
-  if(stage!==0){
-   fallbackFailures++;
-   if(fallbackFailures>=3)fallbackBlockedUntil=Date.now()+60000;
-   unavailableImage();
-   return;
-  }
-  stage=1;
-  img.dataset.fallback="true";
-  if(Date.now()<fallbackBlockedUntil){unavailableImage();return;}
-  // Stagger cache-miss requests to the protected proxy.
-  const start=Math.max(Date.now(),lastFallback+550);
+  if(stage===1){fallbackFailures++;if(fallbackFailures>=3)fallbackBlockedUntil=Date.now()+60000;}
+  if(retries>=3){unavailableImage();return;}
+  const delay=retries===0?0:Math.min(60000,2000*Math.pow(4,retries-1));
+  retries++;stage=1;img.dataset.fallback="true";
+  const start=Math.max(Date.now()+delay,lastFallback+550,fallbackBlockedUntil);
   lastFallback=start;
   setTimeout(()=>{
-   if(current.get(img)!==token)return;
-   img.src=backup;
+   if(current.get(img)!==token||!img.isConnected)return;
+   img.src=backup+(retries>1?"&retry="+retries:"");
   },Math.max(0,start-Date.now()));
  };
  // This assignment is intentional: it must happen immediately, not in an
