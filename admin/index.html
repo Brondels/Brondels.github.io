@@ -318,6 +318,7 @@ dialog{overscroll-behavior:contain}
 #mfaSetupDialog input{width:100%;min-width:0;flex:none}
 #mfaSetupDialog .mfa-actions{display:flex;gap:8px;flex-wrap:wrap}
 #mfaSetupDialog .mfa-actions button{flex:1}
+#mfaSetup.mfa-needed{border-color:#c49c50;background:#46351f;color:#fce5b5}
 </style>
 <section id="authGate" class="auth-gate" aria-label="Вход в управление коллекцией">
  <div class="auth-gate-card">
@@ -339,7 +340,7 @@ dialog{overscroll-behavior:contain}
   <a class="auth-back" href="/">← Вернуться к коллекции</a>
  </div>
 </section>
-<div id="adminApp" hidden><header><div class="hero-shell"><div class="hero-top"><div class="brand"><div class="eyebrow">✦ THE ARCHIVE · MAGIC: THE GATHERING</div><h1>Brondels’ <span>Archive</span></h1><p class="hero-desc">Коллекция Magic: The Gathering · карты, издания и находки.</p></div><div class="hero-right"><div class="hero-stat-label">В коллекции</div><div id="stats"></div></div></div><div class="controls owner-toolbar"><span class="owner-label">Управление коллекцией</span><button id="mfaSetup" type="button" hidden>Защита 2FA</button><button id="logout" hidden>Выйти</button><button id="publish" hidden>Опубликовать изменения</button><label id="privacy" hidden><input type="checkbox" id="hidevalue"> Скрыть цены от гостей</label><span id="cloudstatus" role="status"></span></div></div><div class="filter-shell"><div class="filter-heading"><div><span class="section-eyebrow">ОТКРОЙ СВОЮ КАРТУ</span><h2>Исследовать коллекцию</h2></div><div class="view-switch" role="group" aria-label="Режим просмотра"><button id="viewgallery" type="button" aria-pressed="true">▧ Галерея</button><button id="viewcatalog" type="button" aria-pressed="false">☷ Каталог</button></div></div><section class="search-panel" aria-label="Поиск по коллекции"><div class="search-panel-top"><span class="section-eyebrow">ПОИСК КАРТ</span><div class="search-modes" role="group" aria-label="Режим поиска"><button type="button" id="singleSearch" aria-pressed="true">Одна карта</button><button type="button" id="listSearch" aria-pressed="false">По списку</button></div></div>
+<div id="adminApp" hidden><header><div class="hero-shell"><div class="hero-top"><div class="brand"><div class="eyebrow">✦ THE ARCHIVE · MAGIC: THE GATHERING</div><h1>Brondels’ <span>Archive</span></h1><p class="hero-desc">Коллекция Magic: The Gathering · карты, издания и находки.</p></div><div class="hero-right"><div class="hero-stat-label">В коллекции</div><div id="stats"></div></div></div><div class="controls owner-toolbar"><span class="owner-label">Управление коллекцией</span><button id="mfaSetup" type="button" hidden>Включить 2FA</button><button id="logout" hidden>Выйти</button><button id="publish" hidden>Опубликовать изменения</button><label id="privacy" hidden><input type="checkbox" id="hidevalue"> Скрыть цены от гостей</label><span id="cloudstatus" role="status"></span></div></div><div class="filter-shell"><div class="filter-heading"><div><span class="section-eyebrow">ОТКРОЙ СВОЮ КАРТУ</span><h2>Исследовать коллекцию</h2></div><div class="view-switch" role="group" aria-label="Режим просмотра"><button id="viewgallery" type="button" aria-pressed="true">▧ Галерея</button><button id="viewcatalog" type="button" aria-pressed="false">☷ Каталог</button></div></div><section class="search-panel" aria-label="Поиск по коллекции"><div class="search-panel-top"><span class="section-eyebrow">ПОИСК КАРТ</span><div class="search-modes" role="group" aria-label="Режим поиска"><button type="button" id="singleSearch" aria-pressed="true">Одна карта</button><button type="button" id="listSearch" aria-pressed="false">По списку</button></div></div>
 <div class="search-wrap"><span class="search-glyph" aria-hidden="true">⌕</span><input id="search" aria-label="Поиск по названию, изданию или номеру" placeholder="Поиск карты, издания, номера…"></div>
 <div id="listSearchArea" hidden><label class="list-hint" for="listText">Вставь названия по одному на строку (поддерживаются количества и экспорт Moxfield)</label><textarea id="listText" rows="5" spellcheck="false" placeholder="1 Sol Ring (CMM) 396&#10;4 Swords to Plowshares&#10;1 Atraxa, Praetors' Voice"></textarea><div id="listFeedback" class="list-feedback" aria-live="polite"></div></div>
 </section>
@@ -355,7 +356,7 @@ dialog{overscroll-behavior:contain}
  </form>
  <p id="mfaEnrollStatus" role="status"></p>
 </dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js?v=2"></script><script src="../card-images.js?v=7"></script><script src="../list-search.js"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../config.js"></script><script src="../card-filters.js?v=3"></script><script src="../card-images.js?v=9"></script><script src="../list-search.js"></script><script>const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
 function validCard(c){return c&&typeof c.n==='string'&&c.n.trim()&&typeof c.s==='string'&&c.s.trim()&&typeof c.c==='string'&&c.c.trim()&&['','*F*','*E*'].includes(c.f)&&Number.isSafeInteger(c.q)&&c.q>0;}
 
 function mergeCards(){const m=new Map();for(const c of cards){const k=key(c);if(m.has(k))m.get(k).q+=c.q;else m.set(k,{...c});}cards.splice(0,cards.length,...m.values());}
@@ -536,7 +537,11 @@ async function init(){
   if(ownership.error)throw ownership.error;
   if(ownership.data!==true){showAuthGate('denied');return;}
   owner=true;ui();
-  await load();cloudReady=true;unlockAdmin();startAdminMetadataLoad();
+  await load();cloudReady=true;unlockAdmin();
+  const has2FA=factors.totp.some(f=>f.status==='verified');
+  $('mfaSetup').textContent=has2FA?'✓ 2FA подключена':'⚠ Включить 2FA';
+  $('mfaSetup').classList.toggle('mfa-needed',!has2FA);
+  startAdminMetadataLoad();
  }catch(err){showAuthGate('login','Ошибка проверки доступа: '+(err?.message||'Соединение недоступно'));}
 }
 window.addEventListener('beforeunload',e=>{if(owner&&dirty&&cloudReady){e.preventDefault();e.returnValue=''}});init();</script></html>
