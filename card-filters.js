@@ -18,75 +18,33 @@ function seed(cards,metadata){
  let changed=false;
  for(const c of cards){
    const k=id(c), old=metadata[[c.n,c.s,c.c,c.f].join('|')]||metadata[k];
-   if(hasMeta(old)&&!hasMeta(cache[k])){cache[k]=old;changed=true;}
+   if(hasMeta(old)&&(!hasMeta(cache[k])||Number(old.fetchedAt||0)>Number(cache[k].fetchedAt||0))){cache[k]=old;changed=true;}
  }
  if(changed)save();
 }
 function save(){try{localStorage.setItem(STORE,JSON.stringify(cache));}catch(e){}}
 function get(c,metadata){
  const k=id(c), local=cache[k];
- if(hasMeta(local))return local;
  if(metadata){
    const old=metadata[[c.n,c.s,c.c,c.f].join('|')]||metadata[k];
-   if(hasMeta(old))return old;
+   if(hasMeta(old)&&(!hasMeta(local)||Number(old.fetchedAt||0)>Number(local.fetchedAt||0)))return old;
  }
- return null;
+ return hasMeta(local)?local:null;
 }
 function missing(cards,metadata){
  const seen=new Set(),a=[];
  for(const c of cards){
    const k=id(c);
-   if(seen.has(k)||unavailable.has(k))continue;
+   if(seen.has(k)||(unavailable.get(k)||0)>Date.now())continue;
    seen.add(k);
    if(!fresh(get(c,metadata)))a.push(c);
  }
  return a;
 }
 // Negative cache avoids repeatedly looking up unresolvable old print identifiers.
-const unavailable=new Set();
+const unavailable=new Map();
 const fresh=m=>hasMeta(m)&&Date.now()-Number(m.fetchedAt||0)<7*86400000;
-let task=null;
 let sharedTask=null;
-let metadataCooldownUntil=0;
-async function ensureDirect(cards,metadata,onProgress,onLoaded){
- if(task)return task;
- if(Date.now()<metadataCooldownUntil){onProgress&&onProgress('Scryfall временно ограничил запросы характеристик. Повтори позже.');return;}
- const todo=missing(cards,metadata);
- if(!todo.length){onProgress&&onProgress('Характеристики карт загружены');return;}
- task=(async()=>{
-  let done=0,fail=0,rateLimited=false; const total=todo.length;
-  for(let i=0;i<todo.length;i+=75){
-   const batch=todo.slice(i,i+75);
-   onProgress&&onProgress('Загрузка цветов, типов и мана-стоимости: '+done+' / '+total);
-   const ids=batch.map(c=>({set:String(c.s).toLowerCase(),collector_number:String(c.c)}));
-   try{
-    const response=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',
-       headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:ids})});
-    if(response.status===429){
-     metadataCooldownUntil=Date.now()+10*60*1000;
-     rateLimited=true;
-     onProgress&&onProgress('Scryfall ограничил запросы (429). Загрузка остановлена на 10 минут.');
-     break;
-    }
-    if(!response.ok)throw Error('Scryfall HTTP '+response.status);
-    const data=await response.json();
-    const found=new Map((data.data||[]).map(d=>[String(d.set).toLowerCase()+'/'+String(d.collector_number).toLowerCase(),d]));
-    for(const c of batch){
-     const d=found.get(id(c));
-     if(d){const m=normalise(d);cache[id(c)]=m;if(metadata)metadata[[c.n,c.s,c.c,c.f].join('|')]=m;}
-     else fail++;
-    }
-    save();
-    onLoaded&&onLoaded();
-   }catch(e){fail+=batch.length;onProgress&&onProgress('Не удалось получить часть данных: '+e.message);}
-   done+=batch.length;
-   await new Promise(r=>setTimeout(r,1200));
-  }
-  onProgress&&onProgress(rateLimited?'Scryfall ограничил запросы (429). Сохранены уже полученные характеристики.':fail?'Характеристики загружены частично: '+(total-fail)+' / '+total:'Характеристики карт загружены');
- })().finally(()=>{task=null;});
- return task;
-}
-
 /* One server-side metadata cache for all visitors. Only the server talks to Scryfall
    while this endpoint is available; localStorage remains an offline fast path. */
 async function ensureShared(cards,metadata,onProgress,onLoaded){
@@ -109,7 +67,7 @@ async function ensureShared(cards,metadata,onProgress,onLoaded){
      if(hasMeta(value)&&(!hasMeta(cache[key])||Number(value.fetchedAt||0)>Number(cache[key].fetchedAt||0))){cache[key]=value;unavailable.delete(key);added++;}
    }
    if(Array.isArray(payload.unavailable)){
-     for(const key of payload.unavailable)if(typeof key==='string'&&!fresh(cache[key]))unavailable.add(key);
+     for(const key of payload.unavailable)if(typeof key==='string'&&!fresh(cache[key]))unavailable.set(key,Date.now()+5*60*1000);
    }
    if(added){save();onLoaded&&onLoaded();}
    const remaining=missing(cards,metadata).length;
@@ -122,7 +80,7 @@ async function ensureShared(cards,metadata,onProgress,onLoaded){
      return;
    }
    onProgress&&onProgress('Общий кеш характеристик: '+(cards.length-remaining)+' / '+cards.length);
-   const delay=Math.max(1500,Math.min(7000,Number(payload.retryAfterMs)||1800));
+   const delay=Math.max(1500,Math.min(300000,Number(payload.retryAfterMs)||1800))+Math.random()*1000;
    await new Promise(resolve=>setTimeout(resolve,delay));
  }
  onProgress&&onProgress('Кеш характеристик заполняется. Остальные данные появятся при следующем запросе.');
