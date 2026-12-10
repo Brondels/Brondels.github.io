@@ -1,0 +1,34 @@
+name: Controlled 70-visitor site load test
+
+on:
+  push:
+    paths:
+      - '.github/workflows/stress-test-70.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-70
+  cancel-in-progress: false
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Checkout site source
+        uses: actions/checkout@v4
+      - name: Run bounded HTTP simulation
+        run: |
+          node --check tests/load-test-70.cjs
+          node tests/load-test-70.cjs
+      - name: Upload stress test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brondels-stress-test-70
+          path: stress-results.json
+          if-no-files-found: warn
+          retention-days: 7
