@@ -1,0 +1,1 @@
+window.addEventListener('beforeunload',e=>{if(owner&&dirty&&cloudReady){markDirty();e.preventDefault();e.returnValue=''}});init();
