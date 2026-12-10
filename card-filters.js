@@ -36,15 +36,18 @@ function missing(cards,metadata){
  const seen=new Set(),a=[];
  for(const c of cards){
    const k=id(c);
-   if(seen.has(k))continue;
+   if(seen.has(k)||unavailable.has(k))continue;
    seen.add(k);
    if(!get(c,metadata))a.push(c);
  }
  return a;
 }
+// Negative cache avoids repeatedly looking up unresolvable old print identifiers.
+const unavailable=new Set();
 let task=null;
+let sharedTask=null;
 let metadataCooldownUntil=0;
-async function ensure(cards,metadata,onProgress,onLoaded){
+async function ensureDirect(cards,metadata,onProgress,onLoaded){
  if(task)return task;
  if(Date.now()<metadataCooldownUntil){onProgress&&onProgress('Scryfall временно ограничил запросы характеристик. Повтори позже.');return;}
  const todo=missing(cards,metadata);
@@ -82,6 +85,62 @@ async function ensure(cards,metadata,onProgress,onLoaded){
  })().finally(()=>{task=null;});
  return task;
 }
+
+/* One server-side metadata cache for all visitors. Only the server talks to Scryfall
+   while this endpoint is available; localStorage remains an offline fast path. */
+async function ensureShared(cards,metadata,onProgress,onLoaded){
+ const cfg=window.MTG_CONFIG;
+ if(!cfg?.url)throw Error('Shared metadata endpoint is not configured');
+ for(let attempt=0;attempt<70;attempt++){
+   if(!missing(cards,metadata).length){
+     onProgress&&onProgress('Характеристики карт загружены из кеша');
+     return;
+   }
+   const response=await fetch(cfg.url+'/functions/v1/card-meta',{
+     headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000)
+   });
+   if(!response.ok)throw Error('Shared metadata HTTP '+response.status);
+   const payload=await response.json();
+   if(!payload||!payload.metadata||typeof payload.metadata!=='object'||Array.isArray(payload.metadata))
+     throw Error('Invalid shared metadata response');
+   let added=0;
+   for(const [key,value] of Object.entries(payload.metadata)){
+     if(hasMeta(value)&&!hasMeta(cache[key])){cache[key]=value;unavailable.delete(key);added++;}
+   }
+   if(Array.isArray(payload.unavailable)){
+     for(const key of payload.unavailable)if(typeof key==='string'&&!hasMeta(cache[key]))unavailable.add(key);
+   }
+   if(added){save();onLoaded&&onLoaded();}
+   const remaining=missing(cards,metadata).length;
+   if(!remaining||payload.complete||payload.remaining===0){
+     onProgress&&onProgress(remaining?'Характеристики загружены, кроме недоступных изданий ('+remaining+')':'Характеристики карт загружены из общего кеша');
+     return;
+   }
+   if(payload.cooldown){
+     onProgress&&onProgress('Общий кеш временно ожидает Scryfall. Уже загруженные характеристики доступны.');
+     return;
+   }
+   onProgress&&onProgress('Общий кеш характеристик: '+(cards.length-remaining)+' / '+cards.length);
+   const delay=Math.max(1500,Math.min(7000,Number(payload.retryAfterMs)||1800));
+   await new Promise(resolve=>setTimeout(resolve,delay));
+ }
+ onProgress&&onProgress('Кеш характеристик заполняется. Остальные данные появятся при следующем запросе.');
+}
+async function ensure(cards,metadata,onProgress,onLoaded){
+ if(sharedTask)return sharedTask;
+ if(!missing(cards,metadata).length){onProgress&&onProgress('Характеристики карт загружены');return;}
+ sharedTask=(async()=>{
+   try{
+     await ensureShared(cards,metadata,onProgress,onLoaded);
+   }catch(e){
+     console.warn('Shared metadata cache unavailable, using local fallback',e);
+     onProgress&&onProgress('Общий кеш недоступен. Используется резервная загрузка характеристик.');
+     await ensureDirect(cards,metadata,onProgress,onLoaded);
+   }
+ })().finally(()=>{sharedTask=null;});
+ return sharedTask;
+}
+
 /* Multi-color chooser: exact guild/shard/wedge colors or inclusive matching. */
 const MANA_COLORS=[['W','⚪','Белый'],['U','🔵','Синий'],['B','⚫','Чёрный'],['R','🔴','Красный'],['G','🟢','Зелёный']];
 const comboPanels=new Map();
