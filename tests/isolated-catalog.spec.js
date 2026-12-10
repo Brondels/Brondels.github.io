@@ -34,15 +34,29 @@ test('cold Storage miss loads through card-art and fills Storage',async({page,re
  const storageUrl=origin+'/storage/v1/object/public/mtg-art-cache/tst/1/art_crop.jpg';
  await page.goto('/');
  await expect(page.locator('#catalog article.card h3')).toHaveText('Race winner');
- const cdnMiss=page.waitForResponse(r=>r.url()===storageUrl&&[400,404].includes(r.status()));
- const proxy=page.waitForResponse(r=>r.url().startsWith(origin+'/functions/v1/card-art?')&&new URL(r.url()).searchParams.get('v')==='art_crop');
- await page.locator('#galleryMode').click();
- const [,response]=await Promise.all([cdnMiss,proxy]);
- expect(response.status(),await response.text()).toBe(200);
- expect(response.headers()['content-type']).toBe('image/png');
- const art=page.locator('#catalog article.card img');
- await expect.poll(()=>art.evaluate(img=>img.currentSrc.startsWith('blob:')&&img.complete&&img.naturalWidth===1)).toBe(true);
- const stored=await request.get(storageUrl);
- expect(stored.status()).toBe(200);
- expect(await stored.body()).toEqual(await response.body());
+ const before=await request.get(storageUrl);
+ expect([400,404]).toContain(before.status());
+ const traffic=[];
+ const isArt=url=>url.startsWith(origin+'/functions/v1/card-art?')||url.includes('/storage/v1/object/public/mtg-art-cache/');
+ page.on('response',r=>{if(isArt(r.url()))traffic.push([r.status(),r.url()]);});
+ page.on('requestfailed',r=>{if(isArt(r.url()))traffic.push([r.failure()?.errorText,r.url()]);});
+
+ try{
+  const art=page.locator('#catalog article.card img');
+  const [miss,response]=await Promise.all([
+   page.waitForResponse(r=>r.url()===storageUrl,{timeout:12000}),
+   page.waitForResponse(r=>r.url().startsWith(origin+'/functions/v1/card-art?')&&new URL(r.url()).searchParams.get('v')==='art_crop',{timeout:26000}),
+   (async()=>{await page.locator('#galleryMode').click();await art.scrollIntoViewIfNeeded();})()
+  ]);
+  expect([400,404]).toContain(miss.status());
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('image/png');
+  await expect.poll(()=>art.evaluate(img=>img.currentSrc.startsWith('blob:')&&img.complete&&img.naturalWidth===1)).toBe(true);
+  const stored=await request.get(storageUrl);
+  expect(stored.status()).toBe(200);
+  expect(await stored.body()).toEqual(await response.body());
+ }catch(error){
+  console.log('Isolated artwork traffic:',JSON.stringify(traffic));
+  throw error;
+ }
 });
