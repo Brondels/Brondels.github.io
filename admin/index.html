@@ -653,7 +653,31 @@ $('mfaEnrollCancel').onclick=async()=>{
 
 $('logout').onclick=async()=>{if(dirty&&!confirm('Есть неопубликованные изменения. Выйти?'))return;await cloud.auth.signOut();location.reload()};
 $('hidevalue').onchange=()=>{hidePrices=$('hidevalue').checked;markDirty()};
-$('publish').onclick=async()=>{if(!owner||running)return alert('Дождись загрузки цен');const {error}=await cloud.rpc('publish_collection',{p:snapshot(),expected:revision});if(error)return alert('Не опубликовано: '+error.message+'\nЧерновик остаётся сохранённым на этом устройстве.');revision++;dirty=false;clearDraft();$('cloudstatus').textContent='Опубликовано '+new Date().toLocaleTimeString();};
+let publishing=false;
+$('publish').onclick=async()=>{
+ if(publishing)return;
+ if(!owner||running)return alert('Дождись загрузки цен');
+ publishing=true;
+ const button=$('publish'),app=$('adminApp');
+ const oldInert=app.inert;
+ button.disabled=true;app.inert=true;
+ try{
+  const payload=JSON.stringify(snapshot());
+  const {error}=await cloud.rpc('publish_collection',{p:JSON.parse(payload),expected:revision});
+  if(error)throw error;
+  revision++;
+  if(JSON.stringify(snapshot())===payload){
+   dirty=false;clearDraft();
+   $('cloudstatus').textContent='Опубликовано '+new Date().toLocaleTimeString();
+  }else{
+   markDirty();
+  }
+ }catch(error){
+  alert('Не опубликовано: '+(error?.message||error)+'\nЧерновик остаётся сохранённым на этом устройстве.');
+ }finally{
+  publishing=false;button.disabled=false;app.inert=oldInert;
+ }
+};
 
 // Shared card characteristics live in Supabase; loading them is not an edit
 // to the owner's private collection and should not create a dirty draft.
