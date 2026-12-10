@@ -9,7 +9,7 @@ const current=new WeakMap();
 const objectUrls=new WeakMap();
 let sequence=0;
 const pending=[];
-let active=0, blockedUntil=0, wakeTimer;
+let active=0, blockedUntil=0, temporaryFailures=0, wakeTimer;
 function pump(){
  clearTimeout(wakeTimer);
  while(active<4 && pending.length){
@@ -88,6 +88,7 @@ function set(img,c,version="normal",back=false){
     return;
    }
    if(!response.ok)throw Error('HTTP '+response.status);
+   temporaryFailures=0;
    const blob=await response.blob();
    if(!live())return;
    const objectUrl=URL.createObjectURL(blob);
@@ -96,7 +97,10 @@ function set(img,c,version="normal",back=false){
    img.onload=()=>{release();img.onload=null;};
    img.onerror=()=>{release();retry();};
    img.src=objectUrl;
-  }catch{retry();}
+  }catch{
+   if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
+   retry();
+  }
  }
  function retry(){
   if(!live())return;

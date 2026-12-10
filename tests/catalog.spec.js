@@ -59,3 +59,16 @@ test('QA-012 retries the same revision after initial render fails',async({page})
  await expect(page.locator('#catalog article.card')).toHaveCount(2);
  await expect(page.locator('#status')).toContainText('Коллекция загружена');
 });
+
+test('QA-003 unavailable metadata keeps the filtered result visibly incomplete',async({page})=>{
+ await fixture(page);
+ await page.route('**/functions/v1/card-meta',route=>route.fulfill({json:{
+  metadata:{},unavailable:['cmm/396','c21/263','cmm/375'],remaining:0,complete:true
+ }}));
+ await page.goto('/');
+ await expect(page.locator('#catalog article.card')).toHaveCount(2);
+ await page.locator('#rarity').selectOption('rare');
+ await expect(page.locator('#status')).toContainText('недоступных');
+ await expect(page.locator('#empty')).toBeVisible();
+ await expect(page.locator('#empty')).toContainText('Результаты неполные');
+});

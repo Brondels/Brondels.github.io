@@ -113,10 +113,12 @@ function checkCollectionRevision(){
 }
 
 let metaLoading=false;
+let metadataRetry;
 function metadataFilterActive(){return ['color','identity','type','rarity'].some(id=>byId(id).value!=='all');}
 function startMetadataLoad(){
  // Characteristics are optional; do not hammer Scryfall for every visitor.
  if(!metadataFilterActive()||metaLoading||!app.cards.length||!MTG_FILTER_META.missing(app.cards,app.metadata).length)return;
+ clearTimeout(metadataRetry);
  metaLoading=true;
  MTG_FILTER_META.ensure(app.cards,app.metadata,
   message=>setStatus(message),
@@ -124,7 +126,9 @@ function startMetadataLoad(){
  ).then(()=>{
   metaLoading=false;
   if(metadataFilterActive())requestRender();
-  // The metadata loader already reports its outcome through onProgress.
+  if(metadataFilterActive()&&MTG_FILTER_META.missing(app.cards,app.metadata).length){
+   metadataRetry=setTimeout(startMetadataLoad,5*60*1000);
+  }
  }).catch(e=>{metaLoading=false;setStatus('Не все характеристики доступны: '+e.message,true);});
 }
 

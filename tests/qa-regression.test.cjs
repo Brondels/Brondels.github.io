@@ -100,3 +100,44 @@ test('QA-003 negative cache preserves unknown state and cooldown resumes',async(
  const bad={colors:[{}],identity:[],type:'Artifact',rarity:'rare',mv:1,fetchedAt:Date.now()};
  assert.equal(filters.missing([card],{'abc/1':bad}).length,1);
 });
+
+test('QA-002 respects Retry-After, drops detached work and stops on a 404',async()=>{
+ let now=100000;
+ const timers=new Map();
+ let id=0;
+ const requests=[];
+ const status=[429,200,200,200,404,200];
+ const fakeDate=class extends Date { static now(){return now;} };
+ const clock={
+  setTimeout(fn,ms){timers.set(++id,{at:now+ms,fn});return id;},
+  clearTimeout(key){timers.delete(key);}
+ };
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ async function advance(to){
+  for(;;){
+   const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];
+   if(!next||next[1].at>to)break;
+   now=next[1].at;timers.delete(next[0]);next[1].fn();await flush();
+  }
+  now=to;
+ }
+ const artwork=loadScript('card-images.js',{Date:fakeDate,URLSearchParams,URL,AbortSignal,...clock,
+  fetch:async url=>{
+   requests.push(new URL(url).searchParams.get('c'));
+   const code=status.shift();
+   return new Response(new Blob(['image']),{status:code,headers:{'Retry-After':'4'}});
+  }
+ }).MTG_CARD_IMAGES;
+ const images=Array.from({length:6},(_,i)=>{
+  const img={dataset:{},isConnected:true};
+  artwork.set(img,{s:'TST',c:String(i)});img.onerror();return img;
+ });
+ images[4].isConnected=false;
+ await flush();await advance(103999);
+ assert.equal(requests.length,4);
+ await advance(104000);
+ assert.deepEqual(requests,['0','1','2','3','5','0']);
+ assert.equal(images[5].dataset.fallback,'unavailable');
+ assert.match(images[0].src,/^blob:/);
+ for(const img of images)img.onload?.();
+});
