@@ -13,6 +13,10 @@ VALUES (1, '11000000-0000-4000-8000-000000000001');
 INSERT INTO auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
 VALUES ('11000000-0000-4000-8000-000000000002', '11000000-0000-4000-8000-000000000001', 'totp', 'verified', now(), now());
 
+INSERT INTO public.collection_public (id, payload, revision)
+VALUES (1, '{"version":1,"cards":[],"metadata":{}}', 0)
+ON CONFLICT (id) DO NOTHING;
+
 SET LOCAL ROLE anon;
 DO $$
 BEGIN
