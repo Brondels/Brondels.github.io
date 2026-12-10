@@ -42,8 +42,9 @@ function set(img,c,version="normal",back=false){
  const token=++sequence;
  current.set(img,token);
  const label=String(c.n||"Карта")+" ("+String(c.s||"").toUpperCase()+" #"+String(c.c||"")+")";
- const primary=cachedUrl(c,version,back);
- const backup=exactUrl(c,version,back);
+ const number=String(c.c||"").trim().toLowerCase();
+ const primary=BASE.replace("/functions/v1/card-art","/storage/v1/object/public/mtg-art-cache/")+encodeURIComponent(String(c.s||"").toLowerCase())+"/"+encodeURIComponent(encodeURIComponent(number))+"/"+(version==="art_crop"?"art_crop":"normal")+(back?"-back":"")+".jpg";
+ const backup=cachedUrl(c,version,back);
  let stage=0;
  img.alt=label;
  img.title=label;
@@ -74,7 +75,7 @@ function set(img,c,version="normal",back=false){
   stage=1;
   img.dataset.fallback="true";
   if(Date.now()<fallbackBlockedUntil){unavailableImage();return;}
-  // Stagger emergency requests to the Scryfall API to avoid a 429 burst.
+  // Stagger cache-miss requests to the protected proxy.
   const start=Math.max(Date.now(),lastFallback+550);
   lastFallback=start;
   setTimeout(()=>{
