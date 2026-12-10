@@ -51,24 +51,24 @@ Deno.serve(async req=>{
     if(initial.error||!initial.data)throw Error("Metadata cache inaccessible");
     const row=initial.data;
     let pending=missingItems(cards,row.metadata||{},row.not_found||{});
-    if(!pending.length)return response({metadata:row.metadata||{},remaining:0,complete:true},200);
+    if(!pending.length)return response({metadata:row.metadata||{},unavailable:Object.keys(row.not_found||{}),remaining:0,complete:true},200);
     const now=Date.now();
     const available=Math.max(new Date(row.lease_until).getTime()||0,new Date(row.next_fetch_at).getTime()||0);
-    if(available>now)return response({metadata:row.metadata||{},remaining:pending.length,complete:false,retryAfterMs:Math.min(15000,Math.max(1000,available-now))},200);
+    if(available>now)return response({metadata:row.metadata||{},unavailable:Object.keys(row.not_found||{}),remaining:pending.length,complete:false,retryAfterMs:Math.min(300000,Math.max(1000,available-now)),cooldown:new Date(row.next_fetch_at).getTime()>now+15000},200);
     // Atomic claim: at most one worker refreshes Scryfall at a time across all visitors.
     const nowIso=new Date(now).toISOString();
     const claim=await db.from("card_metadata_cache").update({lease_until:new Date(now+25000).toISOString()})
       .eq("id",1).lt("lease_until",nowIso).lt("next_fetch_at",nowIso)
       .select("metadata,not_found").maybeSingle();
     if(claim.error)throw claim.error;
-    if(!claim.data)return response({metadata:row.metadata||{},remaining:pending.length,complete:false,retryAfterMs:2000},200);
+    if(!claim.data)return response({metadata:row.metadata||{},unavailable:Object.keys(row.not_found||{}),remaining:pending.length,complete:false,retryAfterMs:2000},200);
     const previous=claim.data;
     const metadata={...(previous.metadata||{})};
     const notFound={...(previous.not_found||{})};
     pending=missingItems(cards,metadata,notFound);
     if(!pending.length){
       await db.from("card_metadata_cache").update({lease_until:nowIso,next_fetch_at:nowIso}).eq("id",1);
-      return response({metadata,remaining:0,complete:true},200);
+      return response({metadata,unavailable:Object.keys(notFound),remaining:0,complete:true},200);
     }
     const batch=pending.slice(0,75);
     let nextDelay=GAP_MS,warning="";
@@ -99,7 +99,7 @@ Deno.serve(async req=>{
     }).eq("id",1);
     if(saved.error)throw saved.error;
     const remaining=missingItems(cards,metadata,notFound).length;
-    return response({metadata,remaining,complete:remaining===0,retryAfterMs:nextDelay,cooldown:nextDelay>15000,warning},200);
+    return response({metadata,unavailable:Object.keys(notFound),remaining,complete:remaining===0,retryAfterMs:nextDelay,cooldown:nextDelay>15000,warning},200);
   }catch(e){
     console.error("Shared metadata cache error",e instanceof Error?e.message:String(e));
     return response({error:"Metadata temporarily unavailable"},503);
