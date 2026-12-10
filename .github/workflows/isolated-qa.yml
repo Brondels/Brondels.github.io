@@ -58,7 +58,8 @@ jobs:
           const fs=require('node:fs');
           const origin='https://bykbzpwkebcfjzsslnrl.supabase.co';
           for(const file of ['index.html','card-images.js']){
-           fs.writeFileSync(file,fs.readFileSync(file,'utf8').replaceAll(origin,process.env.QA_LOCAL_API));
+           const source=fs.readFileSync(file,'utf8').replaceAll(origin,process.env.QA_LOCAL_API);
+           fs.writeFileSync(file,source.replace('https://*.supabase.co',process.env.QA_LOCAL_API));
           }
           fs.writeFileSync('config.js','window.MTG_CONFIG='+JSON.stringify({url:process.env.QA_LOCAL_API,key:process.env.QA_LOCAL_KEY}));
           JS

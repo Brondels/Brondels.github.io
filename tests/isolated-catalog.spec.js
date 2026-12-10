@@ -9,8 +9,9 @@ test('staging catalogue reads the winning snapshot from PostgREST', async ({page
  await page.getByRole('searchbox').fill('Race winner');
  await expect(page.locator('#catalog article.card h3')).toHaveText('Race winner');
  const art=page.locator('#catalog article.card img');
- await expect.poll(()=>art.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
- expect(await art.getAttribute('src')).toBe(process.env.QA_LOCAL_API+'/storage/v1/object/public/mtg-art-cache/tst/1/normal.jpg');
+ const storageUrl=process.env.QA_LOCAL_API+'/storage/v1/object/public/mtg-art-cache/tst/1/normal.jpg';
+ await art.scrollIntoViewIfNeeded();
+ await expect.poll(()=>art.evaluate((img,url)=>img.currentSrc===url&&img.complete&&img.naturalWidth===1,storageUrl)).toBe(true);
  await page.locator('#catalog .open-card').click();
  await expect(page.locator('#versions article.version')).toHaveCount(1);
 });
