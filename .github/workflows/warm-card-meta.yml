@@ -1,0 +1,49 @@
+name: Warm shared card metadata cache
+
+on:
+  push:
+    paths:
+      - '.github/workflows/warm-card-meta.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '29 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-card-meta
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fill public card characteristics in small batches
+        shell: bash
+        env:
+          CACHE_URL: https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-meta
+        run: |
+          set -euo pipefail
+          remaining=999999
+          for attempt in $(seq 1 48); do
+            response=$(curl --fail-with-body --silent --show-error --max-time 40 --retry 2 "$CACHE_URL")
+            if echo "$response" | jq -e '.error? != null' >/dev/null; then
+              echo "Shared metadata cache unavailable"
+              exit 1
+            fi
+            remaining=$(echo "$response" | jq -r '.remaining // 999999')
+            echo "Batch $attempt: $remaining printings still need metadata"
+            if [[ "$remaining" == "0" ]]; then
+              echo "Shared metadata cache is ready."
+              exit 0
+            fi
+            if echo "$response" | jq -e '.cooldown == true' >/dev/null; then
+              echo "Upstream cooldown: not retrying Scryfall immediately"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Cache incomplete after 48 batches ($remaining remaining)"
+          exit 1
