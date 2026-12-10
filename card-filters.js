@@ -29,7 +29,8 @@ function get(c,metadata){
    const old=metadata[[c.n,c.s,c.c,c.f].join('|')]||metadata[k];
    if(hasMeta(old)&&(!hasMeta(local)||Number(old.fetchedAt||0)>Number(local.fetchedAt||0)))return old;
  }
- return hasMeta(local)?local:null;
+ if(hasMeta(local))return local;
+ return metadata?.[[c.n,c.s,c.c,c.f].join('|')]||metadata?.[k]||null;
 }
 function missing(cards,metadata){
  const seen=new Set(),a=[];
@@ -158,12 +159,12 @@ function matching(c,m,opts){
  if(!opts)return true;
  const {color='all',identity='all',type='all',rarity='all',mv='all',colorCombo=null,identityCombo=null}=opts;
  if([color,identity,type,rarity,mv].every(v=>v==='all'))return true;
- if(!hasMeta(m))return false;
- const colorTest=(arr,v,combo)=>v==='all'||(v==='C'?arr.length===0:v==='M'?multiColorMatch(arr,combo):arr.includes(v));
+ if(!m)return false;
+ const colorTest=(arr,v,combo)=>v==='all'||(Array.isArray(arr)&&(v==='C'?arr.length===0:v==='M'?multiColorMatch(arr,combo):arr.includes(v)));
  if(!colorTest(m.colors,color,colorCombo)||!colorTest(m.identity,identity,identityCombo))return false;
- if(type!=='all'&&!m.type.toLowerCase().includes(type.toLowerCase()))return false;
+ if(type!=='all'&&(typeof m.type!=='string'||!m.type.toLowerCase().includes(type.toLowerCase())))return false;
  if(rarity!=='all'&&m.rarity!==rarity)return false;
- if(mv!=='all'&&(mv==='7+'?m.mv<7:m.mv!==Number(mv)))return false;
+ if(mv!=='all'&&(!Number.isFinite(m.mv)||(mv==='7+'?m.mv<7:m.mv!==Number(mv))))return false;
  return true;
 }
 function addComboStyles(){

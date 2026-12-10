@@ -1,7 +1,7 @@
 /* MTG multi-card list search, shared by public catalogue and owner console. */
 (function(){
 "use strict";
-function normalise(name){return String(name||'').trim().normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s*\/\/\s*/g,' // ').replace(/\s+/g,' ').toLocaleLowerCase();}
+function normalise(name){return String(name||'').trim().normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s*\/\/\s*|\s+\/\s+/g,' // ').replace(/\s+/g,' ').toLocaleLowerCase();}
 function read(raw){
  const names=[],seen=new Set();
  const lines=String(raw||'').replace(/\r/g,'').split('\n');
@@ -11,10 +11,10 @@ function read(raw){
   line=line.replace(/^(?:SB|MB|CMD)\s*:\s*/i,'');
   line=line.replace(/^[\-*•]\s*/,'');
   line=line.replace(/^(?:(?:\d{1,4})\s*[x×]?\s+|(?:\d{1,4})[x×]\s*)/i,'');
-  // Moxfield/Archidekt exports: Card Name (SET) 123 *F*.
-  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?:[\p{L}\p{N}][\p{L}\p{N}★☆†‡-]*(?:\/\d+)?)\s*(?:\*(?:F|E)\*)?\s*$/i,'');
-  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s*$/i,'');
+  // Strip finish before matching both printing suffixes used in deck exports.
   line=line.replace(/\s+\*(?:F|E)\*\s*$/i,'');
+  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?=[\p{L}\d★☆†‡-]*\d)[\p{L}\d][\p{L}\d★☆†‡-]*(?:\/\d+)?\s*$/iu,'');
+  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s*$/i,'');
   line=line.trim();
   const key=normalise(line);
   if(!key||seen.has(key))continue;
