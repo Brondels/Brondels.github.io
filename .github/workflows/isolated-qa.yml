@@ -1,0 +1,45 @@
+name: Isolated Supabase regression
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.75.0
+      - name: Start disposable Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/qa-stack"
+          cd "$RUNNER_TEMP/qa-stack"
+          supabase init
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
+          supabase start -x studio,logflare,vector,imgproxy,realtime,inbucket,edge-runtime,supavisor,postgres-meta
+          supabase status -o env > "$RUNNER_TEMP/qa-stack.env"
+      - name: SQL permissions, validation and concurrent publications
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          export TEST_DATABASE_URL="$DB_URL"
+          for test in supabase/tests/*.sql; do psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$test"; done
+          python3 tests/publication-race.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.51.1 && npx playwright install --with-deps chromium
+      - name: Browser against isolated database
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          export QA_LOCAL_API="$API_URL" QA_LOCAL_KEY="$ANON_KEY"
+          node - <<'JS'
+          const fs=require('node:fs');
+          const origin='https://bykbzpwkebcfjzsslnrl.supabase.co';
+          for(const file of ['index.html','card-images.js']){
+           fs.writeFileSync(file,fs.readFileSync(file,'utf8').replaceAll(origin,process.env.QA_LOCAL_API));
+          }
+          fs.writeFileSync('config.js','window.MTG_CONFIG='+JSON.stringify({url:process.env.QA_LOCAL_API,key:process.env.QA_LOCAL_KEY}));
+          JS
+          npx playwright test tests/isolated-catalog.spec.js

@@ -6,7 +6,7 @@ let cache={};
 try{const raw=JSON.parse(localStorage.getItem(STORE)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))cache=raw;}catch(e){}
 const id=c=>String(c.s||'').toLowerCase()+'/'+String(c.c||'').toLowerCase();
 const validColors = colors => Array.isArray(colors) && colors.length <= 5 && new Set(colors).size === colors.length && colors.every(color => ['W','U','B','R','G'].includes(color));
-const hasMeta = m => m && validColors(m.colors) && validColors(m.identity) && typeof m.type === 'string' && m.type.trim().length > 0 && ['common','uncommon','rare','mythic','special','bonus'].includes(m.rarity) && Number.isFinite(m.mv) && m.mv >= 0 && (m.fetchedAt === undefined || (Number.isSafeInteger(m.fetchedAt) && m.fetchedAt >= 0));
+const hasMeta = m => m && validColors(m.colors) && validColors(m.identity) && typeof m.type === 'string' && m.type.trim().length > 0 && ['common','uncommon','rare','mythic','special','bonus'].includes(m.rarity) && Number.isFinite(m.mv) && m.mv >= 0 && m.mv <= 1000000 && (m.fetchedAt === undefined || (Number.isSafeInteger(m.fetchedAt) && m.fetchedAt >= 0 && m.fetchedAt <= Date.now()));
 const normalise=d=>{
  const faces=Array.isArray(d.card_faces)?d.card_faces:[];
  const faceColors=[...new Set(faces.flatMap(f=>Array.isArray(f.colors)?f.colors:[]))];
@@ -192,5 +192,5 @@ function addComboStyles(){
  document.head.append(style);
 }
 addComboStyles();
-window.MTG_FILTER_META={id,normalise,get,seed,missing,ensure,matching,makeCombos,comboValue,comboReset};
+window.MTG_FILTER_META={id,hasMeta,normalise,get,seed,missing,ensure,matching,makeCombos,comboValue,comboReset};
 })();

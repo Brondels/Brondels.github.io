@@ -6,7 +6,23 @@
 "use strict";
 const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
 const current=new WeakMap();
-const objectUrls=new WeakMap();
+// Track only images awaiting decode. Release immediately on load, replacement or removal.
+const objectUrls=new Map();
+function release(img){
+ const url=objectUrls.get(img);
+ if(!url)return;
+ objectUrls.delete(img);
+ URL.revokeObjectURL(url);
+}
+if(typeof MutationObserver!=='undefined'){
+ new MutationObserver(records=>{
+  if(!objectUrls.size||!records.some(record=>record.removedNodes.length))return;
+  for(const img of objectUrls.keys())if(!img.isConnected)release(img);
+ }).observe(document,{childList:true,subtree:true});
+}
+const MAX_RETRIES_PER_IMAGE=3;
+const MAX_PAGE_RETRIES=24;
+let pageRetries=0;
 let sequence=0;
 const pending=[];
 let active=0, blockedUntil=0, temporaryFailures=0, wakeTimer;
@@ -55,8 +71,7 @@ function missingArt(){
 }
 const unavailable=missingArt();
 function set(img,c,version="normal",back=false){
- const previous=objectUrls.get(img);
- if(previous){URL.revokeObjectURL(previous);objectUrls.delete(img);}
+ release(img);
  const token=++sequence;
  current.set(img,token);
  const label=String(c.n||"Карта")+" ("+String(c.s||"").toUpperCase()+" #"+String(c.c||"")+")";
@@ -93,9 +108,8 @@ function set(img,c,version="normal",back=false){
    if(!live())return;
    const objectUrl=URL.createObjectURL(blob);
    objectUrls.set(img,objectUrl);
-   const release=()=>{URL.revokeObjectURL(objectUrl);objectUrls.delete(img);};
-   img.onload=()=>{release();img.onload=null;};
-   img.onerror=()=>{release();retry();};
+   img.onload=()=>{if(objectUrls.get(img)===objectUrl)release(img);img.onload=null;};
+   img.onerror=()=>{if(objectUrls.get(img)===objectUrl)release(img);retry();};
    img.src=objectUrl;
   }catch{
    if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
@@ -104,10 +118,20 @@ function set(img,c,version="normal",back=false){
  }
  function retry(){
   if(!live())return;
+  if(failures>=MAX_RETRIES_PER_IMAGE||pageRetries>=MAX_PAGE_RETRIES){
+   img.onerror=null;
+   img.onload=null;
+   img.dataset.fallback='unavailable';
+   img.title=label+' — изображение временно недоступно';
+   img.src=unavailable;
+   return;
+  }
   failures++;
+  pageRetries++;
   img.dataset.fallback='retrying';
   img.title=label+' — повторная загрузка';
-  setTimeout(enqueue,Math.min(60000,1000*2**Math.min(failures,6)));
+  const delay=1000*2**failures;
+  setTimeout(enqueue,delay+Math.floor(Math.random()*delay/2));
  }
  img.onload=null;
  img.onerror=()=>{

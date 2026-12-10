@@ -1,5 +1,24 @@
 const cards=[];const $=id=>document.getElementById(id);let filtered=[],shown=0;let owner=false, hidePrices=false, cloudReady=false, cloud=null, dirty=false, revision=0;let metadata={};let listMode=false;let galleryView=false;let detailReturn=null;try{galleryView=localStorage.getItem("mtg-layout-v3")==="gallery"}catch(e){}const key=c=>[c.n,c.s,c.c,c.f].join('|');const inventoryKey='mtg-inventory-manager-v1';
-function validCard(c){return c&&typeof c.n==='string'&&c.n.trim()&&typeof c.s==='string'&&c.s.trim()&&typeof c.c==='string'&&c.c.trim()&&['','*F*','*E*'].includes(c.f)&&Number.isSafeInteger(c.q)&&c.q>0;}
+function validCard(c){
+ return c && typeof c.n==='string' && [...c.n.trim()].length>=1 && [...c.n.trim()].length<=300 &&
+  typeof c.s==='string' && /^[A-Za-z0-9]{2,8}$/.test(c.s) &&
+  typeof c.c==='string' && /^[\p{L}\p{N}_.★-]{1,24}$/u.test(c.c) &&
+  ['','*F*','*E*'].includes(c.f) && Number.isSafeInteger(c.q) && c.q>=1 && c.q<=100000 &&
+  (c.offer===undefined || ['','sell','trade'].includes(c.offer));
+}
+function validCollection(d){
+ const map=value=>value!==null && typeof value==='object' && !Array.isArray(value);
+ const inRange=(value,max)=>Number.isFinite(value)&&value>=0&&value<=max;
+ if(!map(d)||d.version!==1||!Array.isArray(d.cards)||d.cards.length>10000||!d.cards.every(validCard))return false;
+ const ids=d.cards.map(c=>JSON.stringify([c.n.trim().toLowerCase(),c.s.toLowerCase(),c.c.toLowerCase(),c.f]));
+ if(new Set(ids).size!==ids.length)return false;
+ for(const field of ['prices','sf','metadata'])if(d[field]!==undefined&&!map(d[field]))return false;
+ if(!Object.values(d.prices||{}).every(v=>inRange(v,100000000)))return false;
+ if(!Object.values(d.metadata||{}).every(MTG_FILTER_META.hasMeta))return false;
+ if(!Object.values(d.sf||{}).every(v=>map(v)&&inRange(v.usd,1000000)&&typeof v.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&Number.isFinite(Date.parse(v.date))&&new Date(v.date).toISOString().slice(0,10)===v.date))return false;
+ if(d.rate!==undefined&&(!['string','number'].includes(typeof d.rate)||!/^\d+(\.\d+)?$/.test(String(d.rate))||Number(d.rate)<=0||Number(d.rate)>10000))return false;
+ return (d.hidePrices===undefined||typeof d.hidePrices==='boolean')&&new TextEncoder().encode(JSON.stringify(d)).length<=1800000;
+}
 
 function mergeCards(){const m=new Map();for(const c of cards){const k=key(c);if(m.has(k))m.get(k).q+=c.q;else m.set(k,{...c});}cards.splice(0,cards.length,...m.values());}
 function persistInventory(anchorOrState){mergeCards();try{localStorage.setItem(inventoryKey,JSON.stringify(cards));}catch(e){alert('Не удалось сохранить коллекцию в браузере. Экспортируй резервную копию.');}markDirty();renderPreserving(anchorOrState);}
@@ -131,11 +150,11 @@ async function openEditor(c){
 }
 $('addcard').onclick=()=>{if(running)return alert('Останови загрузку цен.');const n=prompt('Точное английское название карты');if(!n)return;const set=prompt('Код издания (например M20)');if(!set)return;const num=prompt('Коллекционный номер');if(!num)return;const finish=prompt('Покрытие: N (обычная), F (foil), E (etched)','N');if(finish===null)return;const f=({N:'',F:'*F*',E:'*E*'})[finish.toUpperCase()];const q=Number(prompt('Количество','1'));const c={n:n.trim(),s:set.trim().toUpperCase(),c:num.trim(),f,q};if(!validCard(c))return alert('Некорректные данные.');cards.push(c);persistInventory();};
 $('backup').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='mtg_inventory_backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-$('restore').onclick=()=>{if(!running)$('backupfile').click();};$('backupfile').onchange=async()=>{try{if(running)throw Error('Останови загрузку цен');const d=JSON.parse(await $('backupfile').files[0].text());if(d.version!==1||!Array.isArray(d.cards)||!d.cards.every(validCard)||!d.prices||!d.sf)throw Error('Неверный формат');if(!confirm('Заменить коллекцию и цены данными резервной копии?'))return;cards.splice(0,cards.length,...d.cards);for(const k of Object.keys(prices))delete prices[k];for(const k of Object.keys(sf))delete sf[k];Object.assign(prices,d.prices);Object.assign(sf,d.sf);metadata=d.metadata||{};MTG_FILTER_META.seed(cards,metadata);hidePrices=!!d.hidePrices;$('hidevalue').checked=hidePrices;if(Number(d.rate)>0)$('rate').value=d.rate;save();localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf));persistInventory();}catch(e){alert(e.message)}finally{$('backupfile').value='';}};
+$('restore').onclick=()=>{if(!running)$('backupfile').click();};$('backupfile').onchange=async()=>{try{if(running)throw Error('Останови загрузку цен');const d=JSON.parse(await $('backupfile').files[0].text());if(!validCollection(d))throw Error('Неверный формат');if(!confirm('Заменить коллекцию и цены данными резервной копии?'))return;cards.splice(0,cards.length,...d.cards);for(const k of Object.keys(prices))delete prices[k];for(const k of Object.keys(sf))delete sf[k];Object.assign(prices,d.prices);Object.assign(sf,d.sf);metadata=d.metadata||{};MTG_FILTER_META.seed(cards,metadata);hidePrices=!!d.hidePrices;$('hidevalue').checked=hidePrices;if(Number(d.rate)>0)$('rate').value=d.rate;save();localStorage.setItem('mtg-scryfall-usd-v1',JSON.stringify(sf));persistInventory();}catch(e){alert(e.message)}finally{$('backupfile').value='';}};
 const actionMenu=$('actionmenu');actionMenu.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('button').disabled)actionMenu.open=false;});document.addEventListener('click',e=>{if(!actionMenu.contains(e.target))actionMenu.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&actionMenu.open){actionMenu.open=false;actionMenu.querySelector('summary').focus();}});
 function ui(){for(const id of ['logout','publish','privacy','actionmenu','mfaSetup'])$(id).hidden=!owner;$('rate').disabled=!owner;$('hidevalue').checked=hidePrices;render()}
 function snapshot(){return {version:1,cards,prices,sf,metadata,hidePrices,rate:$('rate').value}}
-function apply(d){if(!d||!Array.isArray(d.cards)||!d.cards.every(validCard))throw Error('Некорректная база');cards.splice(0,cards.length,...d.cards);prices=d.prices||{};sf=d.sf||{};metadata=d.metadata||{};hidePrices=!!d.hidePrices;$('rate').value=d.rate||83.7995;dirty=false;ui()}
+function apply(d){if(!validCollection(d))throw Error('Некорректная база');cards.splice(0,cards.length,...d.cards);prices=d.prices||{};sf=d.sf||{};metadata=d.metadata||{};hidePrices=!!d.hidePrices;$('rate').value=d.rate||83.7995;dirty=false;ui()}
 async function load(){const {data,error}=await cloud.from(owner?'collection_private':'collection_public').select('payload,revision').eq('id',1).maybeSingle();if(error)throw error;if(data){revision=data.revision;apply(data.payload)}else if(!owner){cards.splice(0);prices={};sf={};ui()}$('cloudstatus').textContent=data?'Коллекция синхронизирована':'Коллекция ещё не опубликована';}
 
 

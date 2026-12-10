@@ -17,7 +17,34 @@ INSERT INTO public.collection_public (id, payload, revision)
 VALUES (1, '{"version":1,"cards":[],"metadata":{}}', 0)
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO public.collection_private(id,payload,revision)
+VALUES(1,'{"version":1,"cards":[{"n":"Private fixture","s":"TST","c":"1","f":"","q":1}]}',0)
+ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,revision=excluded.revision;
+INSERT INTO auth.users(id) VALUES ('11000000-0000-4000-8000-000000000003');
+INSERT INTO storage.objects(bucket_id,name) VALUES ('mtg-art-cache','qa-roles/existing.jpg');
+
+CREATE FUNCTION pg_temp.check_guest_permissions() RETURNS void LANGUAGE plpgsql SECURITY INVOKER AS $$
+DECLARE affected integer;
+BEGIN
+ BEGIN
+  IF EXISTS(SELECT FROM public.collection_private WHERE id=1) THEN RAISE EXCEPTION 'Private fixture visible'; END IF;
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name) VALUES('mtg-art-cache','qa-roles/guest.jpg');
+  RAISE EXCEPTION 'Guest created a storage object';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  UPDATE storage.objects SET metadata='{"qa":true}' WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg';
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  IF affected<>0 THEN RAISE EXCEPTION 'Guest modified a storage object'; END IF;
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $$;
+
 SET LOCAL ROLE anon;
+SELECT pg_temp.check_guest_permissions();
 DO $$
 BEGIN
  IF NOT EXISTS (SELECT FROM public.collection_public WHERE id = 1) THEN
@@ -33,6 +60,15 @@ END $$;
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}',true);
+SELECT pg_temp.check_guest_permissions();
+DO $$ BEGIN
+ IF public.is_collection_owner() THEN RAISE EXCEPTION 'Non-owner admitted'; END IF;
+ BEGIN
+  PERFORM public.publish_collection('{"version":1,"cards":[]}',0);
+  RAISE EXCEPTION 'Non-owner published';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'Access denied' THEN RAISE; END IF; END;
+END $$;
 SELECT set_config('request.jwt.claims', '{"sub":"11000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
 DO $$
 BEGIN
@@ -44,7 +80,7 @@ SELECT set_config('request.jwt.claims', '{"sub":"11000000-0000-4000-8000-0000000
 DO $$
 DECLARE
  prior integer := coalesce((SELECT revision FROM public.collection_private WHERE id = 1), 0);
- fixture jsonb := '{"version":1,"cards":[{"n":"Sol Ring","s":"CMM","c":"396","f":"","q":2,"offer":"sell"}],"prices":{"fixture":123},"metadata":{"cmm/396":{"colors":[],"identity":[],"mv":1,"type":"Artifact","rarity":"uncommon","fetchedAt":1796893943665}}}';
+ fixture jsonb := '{"version":1,"cards":[{"n":"Sol Ring","s":"CMM","c":"396","f":"","q":2,"offer":"sell"}],"prices":{"fixture":123},"metadata":{"cmm/396":{"colors":[],"identity":[],"mv":1,"type":"Artifact","rarity":"uncommon","fetchedAt":1600000000000}}}';
  visible jsonb;
 BEGIN
  IF NOT public.is_collection_owner() THEN
