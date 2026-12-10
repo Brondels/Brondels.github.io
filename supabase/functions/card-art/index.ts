@@ -103,6 +103,14 @@ Deno.serve(async (req:Request) => {
     let task=singleFlight.get(key);
     if(!task){
       task=(async()=>{
+        const token=crypto.randomUUID();
+        const claim=await client.rpc('claim_card_art',{p_key:key,p_token:token});
+        if(claim.error)throw claim.error;
+        if(!claim.data)throw new RateLimit(3);
+        try {
+        const recheck=await fetch(publicUrl,{method:'HEAD',signal:AbortSignal.timeout(5000)});
+        if(recheck.ok){const hit=await fetch(publicUrl,{signal:AbortSignal.timeout(5000)});if(!hit.ok)throw Error('Storage unavailable');return {blob:new Uint8Array(await hit.arrayBuffer()),contentType:hit.headers.get('content-type')||'image/jpeg'};}
+        if(![400,404].includes(recheck.status))throw Error('Storage unavailable');
         await paceUpstream();
         const gate=await client.rpc("scryfall_take");
         if(gate.error||gate.data!==true)throw new RateLimit(2);
@@ -126,6 +134,7 @@ Deno.serve(async (req:Request) => {
           console.warn("Artwork cache write failed",upload.error.message);
         }
         return {blob,contentType};
+        } finally { await client.from('card_art_leases').delete().eq('key',key).eq('token',token); }
       })();
       singleFlight.set(key,task);
     }
