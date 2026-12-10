@@ -1,0 +1,94 @@
+name: Export sanitized source for review
+
+on:
+  push:
+    paths:
+      - '.github/workflows/export-code-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout current production source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package source without real credentials
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+
+          dest = Path('review-source')
+          dest.mkdir(exist_ok=True)
+          tracked = subprocess.check_output(['git', 'ls-files', '-z']).decode('utf-8').split('\0')
+          for filename in tracked:
+              if not filename or filename == 'config.js':
+                  continue
+              source = Path(filename)
+              if not source.is_file():
+                  continue
+              target = dest / filename
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(source.read_bytes())
+
+          # Keep the actual site's project URL but replace the public API key
+          # with a placeholder; no Supabase secrets or account data are copied.
+          cfg = 'window.MTG_CONFIG={"url":"https://bykbzpwkebcfjzsslnrl.supabase.co","key":"REPLACE_WITH_PUBLIC_ANON_KEY"};\n'
+          (dest / 'config.js').write_text(cfg, encoding='utf-8')
+          (dest / 'config.example.js').write_text(cfg, encoding='utf-8')
+
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          guide = f"""# Brondels' Archive — source for external code review
+
+          Snapshot: `Brondels/Brondels.github.io`, branch `main`
+          Commit: `{commit}`
+
+          ## Where to start
+          - `index.html`: public card collection UI, filters and list search.
+          - `admin/index.html`: admin UI, authorization, edition/quantity editing.
+          - `admin/drafts.js`: local recovery of unpublished edits.
+          - `card-images.js`: v9 cached artwork loader and fallback behavior.
+          - `card-filters.js`: shared card metadata cache, matching and color selectors.
+          - `list-search.js`: Moxfield-style list search.
+          - `supabase/functions/card-art/index.ts`: cached image Edge Function.
+          - `supabase/functions/card-meta/index.ts`: shared metadata Edge Function.
+          - `supabase/config.toml`: deployed functions settings.
+          - `tests/` and `.github/workflows/`: automated and stress tests.
+
+          ## Important boundaries
+          - `config.js` contains a placeholder in this archive, not the live public API key.
+          - The live database contents, private inventory, users, passwords, session data,
+            Supabase secret keys and project settings are NOT included.
+          - Full database schema, RLS policy definitions and deployment environment
+            are not stored in this repository; they require a separate authorized review.
+          - This archive is for code review. It won't connect to Supabase until
+            `config.js` contains a valid public anon/publishable key.
+          - Don't commit or send service-role / secret Supabase keys to anyone.
+
+          ## Review focus
+          - Client-side rendering and preserving scroll/expanded sections after edits.
+          - Image cache misses, Scryfall fallback and 429 handling.
+          - Metadata-cache request deduplication, cooldown and failure handling.
+          - Admin authorization/MFA, draft conflict handling, publication safety.
+          - Accessibility and responsive layout, especially mobile card images.
+          - Load-test realism (70 HTTP clients are not 70 actual browsers).
+          """
+          (dest / 'REVIEW_GUIDE.md').write_text(
+              '\n'.join(line.removeprefix('          ') for line in guide.splitlines()) + '\n',
+              encoding='utf-8')
+          print('Created sanitized source review package with', len(list(dest.rglob('*'))), 'entries')
+          PY
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Brondels-Archive-source-for-review
+          path: review-source/
+          if-no-files-found: error
+          retention-days: 7
