@@ -41,7 +41,19 @@ BEGIN
   IF affected<>0 THEN RAISE EXCEPTION 'Guest modified a storage object'; END IF;
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
-END $$;
+ BEGIN
+  DELETE FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg';
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  IF affected<>0 THEN RAISE EXCEPTION 'Guest deleted a storage object'; END IF;
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $;
+DO $ BEGIN
+ IF NOT EXISTS (SELECT FROM public.collection_private WHERE id=1 AND jsonb_array_length(payload->'cards')=1)
+    OR NOT EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg') THEN
+  RAISE EXCEPTION 'Private collection or Storage fixture is missing';
+ END IF;
+END $;
 
 SET LOCAL ROLE anon;
 SELECT pg_temp.check_guest_permissions();
@@ -51,9 +63,8 @@ BEGIN
   RAISE EXCEPTION 'Anonymous catalogue row unavailable';
  END IF;
  BEGIN
-  IF EXISTS (SELECT FROM public.collection_private) THEN
-   RAISE EXCEPTION 'Anonymous role can read private rows';
-  END IF;
+  PERFORM public.publish_collection('{"version":1,"cards":[]}',0);
+  RAISE EXCEPTION 'Anonymous role published';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
 END $$;
@@ -101,5 +112,12 @@ BEGIN
  END IF;
 END $$;
 RESET ROLE;
+DO $ BEGIN
+ IF NOT EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg'
+                AND metadata IS DISTINCT FROM '{"qa":true}'::jsonb)
+    OR EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/guest.jpg') THEN
+  RAISE EXCEPTION 'Storage fixtures changed after denied writes';
+ END IF;
+END $;
 SELECT 'QA-004/005/006 SQL checks passed' AS result;
 ROLLBACK;

@@ -8,11 +8,14 @@ const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
 const current=new WeakMap();
 // Track only images awaiting decode. Release immediately on load, replacement or removal.
 const objectUrls=new Map();
-function release(img){
- const url=objectUrls.get(img);
- if(!url)return;
+function release(img,failed=false){
+ const entry=objectUrls.get(img);
+ if(!entry)return;
  objectUrls.delete(img);
- URL.revokeObjectURL(url);
+ img.onload=null;
+ img.onerror=null;
+ URL.revokeObjectURL(entry.url);
+ if(!failed)entry.refund();
 }
 if(typeof MutationObserver!=='undefined'){
  new MutationObserver(records=>{
@@ -20,8 +23,9 @@ if(typeof MutationObserver!=='undefined'){
   for(const img of objectUrls.keys())if(!img.isConnected)release(img);
  }).observe(document,{childList:true,subtree:true});
 }
-const MAX_RETRIES_PER_IMAGE=3;
+const MAX_ART_ATTEMPTS=4;
 const MAX_PAGE_RETRIES=24;
+const artAttempts=new Map();
 let pageRetries=0;
 let sequence=0;
 const pending=[];
@@ -40,7 +44,7 @@ function pump(){
 function cooldown(header){
  const seconds=Number(header);
  const delay=header && Number.isFinite(seconds)?seconds*1000:Date.parse(header)-Date.now();
- blockedUntil=Math.max(blockedUntil, Date.now()+(Number.isFinite(delay)?Math.max(1000,delay):2000));
+ blockedUntil=Math.max(blockedUntil, Date.now()+(Number.isFinite(delay)?Math.min(2147483647,Math.max(1000,delay)):2000));
 }
 function exactUrl(c,kind="normal",back=false){
  const set=encodeURIComponent(String(c.s||"").toLowerCase());
@@ -84,54 +88,78 @@ function set(img,c,version="normal",back=false){
  img.loading="lazy";
  img.decoding="async";
  img.dataset.fallback="false";
- let failures=0;
+ let retryTimer;
  function enqueue(){
   if(!live())return;
   pending.push({live,run});
   pump();
  }
+ function stop(temporary){
+  img.onerror=null;
+  img.onload=null;
+  img.dataset.fallback='unavailable';
+  img.title=label+(temporary?' — изображение временно недоступно':' — изображение недоступно');
+  img.src=unavailable;
+ }
  async function run(){
+  let state=artAttempts.get(backup);
+  if(!state){
+   state={attempts:0,retryAt:0,permanent:false};
+   artAttempts.set(backup,state);
+  }
+  if(state.permanent)return stop(false);
+  if(state.attempts>=MAX_ART_ATTEMPTS||(state.attempts>0&&pageRetries>=MAX_PAGE_RETRIES))return stop(true);
+  if(state.retryAt>Date.now()){
+   clearTimeout(retryTimer);
+   retryTimer=setTimeout(enqueue,state.retryAt-Date.now());
+   return;
+  }
+  if(state.attempts>0)pageRetries++;
+  state.attempts++;
+  function refund(){
+   // Successful bytes discarded by a render don't use up the artwork's retry limit.
+   if(--state.attempts===0&&!state.permanent&&artAttempts.get(backup)===state)artAttempts.delete(backup);
+  }
+  function retry(){
+   const delay=1000*2**state.attempts;
+   const jitter=Math.floor(Math.random()*delay/2);
+   state.retryAt=Math.max(state.retryAt,Date.now()+delay+jitter);
+   if(!live())return;
+   if(state.attempts>=MAX_ART_ATTEMPTS||pageRetries>=MAX_PAGE_RETRIES)return stop(true);
+   img.dataset.fallback='retrying';
+   img.title=label+' — повторная загрузка';
+   clearTimeout(retryTimer);
+   retryTimer=setTimeout(enqueue,state.retryAt-Date.now());
+  }
   try{
    const response=await fetch(backup,{signal:AbortSignal.timeout(20000)});
    if(response.status===429 || (response.status===503 && response.headers.has('Retry-After')))cooldown(response.headers.get('Retry-After'));
-   if(!live())return;
    if([400,404,410].includes(response.status)){
-    img.onerror=null;
-    img.dataset.fallback='unavailable';
-    img.title=label+' — изображение недоступно';
-    img.src=unavailable;
+    state.permanent=true;
+    if(live())stop(false);
     return;
    }
    if(!response.ok)throw Error('HTTP '+response.status);
    temporaryFailures=0;
    const blob=await response.blob();
-   if(!live())return;
-   const objectUrl=URL.createObjectURL(blob);
-   objectUrls.set(img,objectUrl);
-   img.onload=()=>{if(objectUrls.get(img)===objectUrl)release(img);img.onload=null;};
-   img.onerror=()=>{if(objectUrls.get(img)===objectUrl)release(img);retry();};
-   img.src=objectUrl;
+   if(!live()){refund();return;}
+   const entry={url:URL.createObjectURL(blob),refund};
+   objectUrls.set(img,entry);
+   img.onload=()=>{
+    if(objectUrls.get(img)!==entry)return;
+    release(img);
+    if(artAttempts.get(backup)===state)artAttempts.delete(backup);
+   };
+   img.onerror=()=>{
+    if(objectUrls.get(img)!==entry)return;
+    release(img,true);
+    retry();
+   };
+   img.src=entry.url;
   }catch{
    if(++temporaryFailures>=3)blockedUntil=Math.max(blockedUntil,Date.now()+2000);
    retry();
   }
- }
- function retry(){
-  if(!live())return;
-  if(failures>=MAX_RETRIES_PER_IMAGE||pageRetries>=MAX_PAGE_RETRIES){
-   img.onerror=null;
-   img.onload=null;
-   img.dataset.fallback='unavailable';
-   img.title=label+' — изображение временно недоступно';
-   img.src=unavailable;
-   return;
-  }
-  failures++;
-  pageRetries++;
-  img.dataset.fallback='retrying';
-  img.title=label+' — повторная загрузка';
-  const delay=1000*2**failures;
-  setTimeout(enqueue,delay+Math.floor(Math.random()*delay/2));
  }
  img.onload=null;
  img.onerror=()=>{

@@ -141,3 +141,100 @@ test('QA-002 respects Retry-After, drops detached work and stops on a 404',async
  assert.match(images[0].src,/^blob:/);
  for(const img of images)img.onload?.();
 });
+
+
+test('QA-002 outage has jitter and a per-artwork and page-wide limit through rerenders',async()=>{
+ let now=100000;
+ let nextTimer=0;
+ const timers=new Map();
+ const requests=[];
+ const DateFixture=class extends Date { static now(){return now;} };
+ const artwork=loadScript('card-images.js',{
+  Date:DateFixture,Math:Object.assign(Object.create(Math),{random:()=>0.5}),URLSearchParams,URL,AbortSignal,
+  setTimeout(fn,delay){timers.set(++nextTimer,{when:now+delay,fn});return nextTimer;},
+  clearTimeout(timer){timers.delete(timer);},
+  fetch:async url=>{
+   requests.push({card:new URL(url).searchParams.get('c'),at:now});
+   return new Response(null,{status:503});
+  }
+ }).MTG_CARD_IMAGES;
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ async function advance(to){
+  for(;;){
+   const next=[...timers].sort((a,b)=>a[1].when-b[1].when)[0];
+   if(!next||next[1].when>to)break;
+   now=next[1].when;timers.delete(next[0]);next[1].fn();await flush();
+  }
+  now=to;
+ }
+ function render(number){
+  const img={dataset:{},isConnected:true};
+  artwork.set(img,{s:'TST',c:String(number)});img.onerror();return img;
+ }
+
+ let img=render(1);
+ await flush();
+ assert.equal(img.dataset.fallback,'retrying');
+ await advance(102499);
+ assert.equal(requests.length,1);
+ await advance(102500);
+ assert.equal(requests[1].at-requests[0].at,2500);
+ img.isConnected=false;
+ img=render(1);
+ await flush();await advance(700000);
+ assert.equal(requests.length,4);
+ assert.equal(img.dataset.fallback,'unavailable');
+ for(let i=0;i<5;i++){render(1);await flush();}
+ assert.equal(requests.length,4);
+
+ for(let number=2;number<=25;number++)render(number);
+ await flush();await advance(1300000);
+ assert.equal(requests.length,25+24);
+ assert.equal(timers.size,0);
+});
+
+test('QA-014 invalid local and exact-snapshot timestamps cannot mask older valid metadata',async()=>{
+ const now=Date.now();
+ const card={n:'Sol Ring',s:'CMM',c:'396',f:''};
+ const valid={colors:[],identity:[],type:'Artifact',rarity:'uncommon',mv:1,fetchedAt:now-1000};
+ const future={...valid,fetchedAt:now+86400000};
+ const stale={...valid,fetchedAt:now-8*86400000};
+ const snapshot={'Sol Ring|CMM|396|':future,'cmm/396':stale};
+ let saved,requests=0;
+ const loaded=loadScript('card-filters.js',{
+  document:{getElementById:()=>({})},AbortSignal,
+  localStorage:{getItem:()=>JSON.stringify({'cmm/396':future}),setItem:(_,v)=>{saved=JSON.parse(v);}},
+  fetch:async()=>({ok:true,json:async()=>{requests++;return {metadata:{'cmm/396':valid},complete:true};}})
+ });
+ loaded.MTG_CONFIG={url:'https://fixture.invalid'};
+ const filters=loaded.MTG_FILTER_META;
+ assert.equal(filters.get(card,{'Sol Ring|CMM|396|':future}),null);
+ filters.seed([card],snapshot);
+ assert.equal(filters.get(card,snapshot).fetchedAt,stale.fetchedAt);
+ assert.equal(filters.missing([card],snapshot).length,1);
+ await filters.ensure([card],snapshot);
+ assert.equal(saved['cmm/396'].fetchedAt,valid.fetchedAt);
+ assert.equal(filters.get(card,snapshot).fetchedAt,valid.fetchedAt);
+ assert.equal(filters.missing([card],snapshot).length,0);
+ assert.equal(requests,1);
+});
+
+test('QA-001 admin accepts the SQL domain boundaries and rejects out-of-range values',()=>{
+ const {MTG_FILTER_META}=loadScript('card-filters.js',{document:{getElementById:()=>({})}});
+ const source=fs.readFileSync(path.join(__dirname,'..','admin','app.js'),'utf8');
+ const start=source.indexOf('const MAX_PRINT_QUANTITY=');
+ const end=source.indexOf('\n}',source.indexOf('function validCollection'))+2;
+ const validate=vm.runInNewContext(source.slice(start,end)+'\nvalidCollection',{MTG_FILTER_META,TextEncoder});
+ const card={n:'Sol Ring',s:'CMM',c:'396★',f:'',q:100000};
+ const meta={colors:[],identity:[],type:'Artifact',rarity:'rare',mv:1000000,fetchedAt:0};
+ const good={version:1,cards:[card],prices:{x:100000000},sf:{x:{usd:1000000,date:'2024-02-29'}},rate:10000,metadata:{x:meta}};
+ assert.equal(validate(good),true);
+ assert.equal(validate({...good,rate:1e-7}),true);
+ assert.equal(validate({...good,metadata:{x:{...meta,mv:0.5,fetchedAt:undefined}}}),true);
+ for(const bad of [
+  {...good,cards:[{...card,q:100001}]},{...good,prices:{x:100000000.01}},
+  {...good,sf:{x:{usd:1000000.01,date:'2024-02-29'}}},{...good,sf:{x:{usd:1,date:'0000-01-01'}}},
+  {...good,rate:10000.0001},{...good,rate:0},{...good,rate:'1e-7'},
+  ...[{fetchedAt:Date.now()+86400000},{fetchedAt:1.5},{fetchedAt:'1'},{mv:1000000.5}].map(delta=>({...good,metadata:{x:{...meta,...delta}}}))
+ ])assert.equal(validate(bad),false,JSON.stringify(bad));
+});

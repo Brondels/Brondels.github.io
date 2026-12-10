@@ -72,3 +72,38 @@ test('QA-003 unavailable metadata keeps the filtered result visibly incomplete',
  await expect(page.locator('#empty')).toBeVisible();
  await expect(page.locator('#empty')).toContainText('Результаты неполные');
 });
+
+
+test('QA-013 removing a catalogue subtree releases an undecoded artwork Blob URL',async({page})=>{
+ await fixture(page);
+ await page.route('**/functions/v1/card-art?**',route=>route.fulfill({
+  contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
+  headers:{'access-control-allow-origin':'*'}
+ }));
+ await page.goto('/');
+ await expect(page.locator('#catalog article.card')).toHaveCount(2);
+ const result=await page.evaluate(async()=>{
+  const revoked=[];
+  const revoke=URL.revokeObjectURL;
+  URL.revokeObjectURL=url=>{revoked.push(url);revoke.call(URL,url);};
+  const image=document.createElement('img');
+  const tile=document.createElement('article');
+  tile.append(image);
+  document.getElementById('catalog').append(tile);
+  let requestUrl;
+  let received;
+  const assigned=new Promise(resolve=>{received=resolve;});
+  // Hold the decode by intercepting src on this element only.
+  Object.defineProperty(image,'src',{set(url){requestUrl=url;if(url.startsWith('blob:'))received(url);}});
+  window.MTG_CARD_IMAGES.set(image,{n:'Sol Ring',s:'CMM',c:'396'});
+  image.dispatchEvent(new Event('error'));
+  const blob=await assigned;
+  const wasCurrent=requestUrl===blob&&revoked.length===0;
+  tile.remove();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  return {wasCurrent,revoked,blob,callbacksCleared:!image.onload&&!image.onerror};
+ });
+ expect(result.wasCurrent).toBe(true);
+ expect(result.revoked).toEqual([result.blob]);
+ expect(result.callbacksCleared).toBe(true);
+});
