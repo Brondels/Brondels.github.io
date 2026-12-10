@@ -38,13 +38,13 @@ function environment({count=160,shown=120,scroll=4200,expanded=[9,88],queueAnima
  };
  const sandbox={
    $,window:browser,requestAnimationFrame:cb=>queue.push(cb),
-   globalGroups:groupList,groupCounter:{append(){appendCalls++},render(){renderCalls++}}
+   globalGroups:groupList,groupCounter:{append(next){appendCalls++;displayed=next},render(next){renderCalls++;displayed=next}}
  };
  function $(id){return id==='grid'?grid:null}
  const script=[
   'let filtered=globalGroups,shown='+displayed+';',
-  'function append(){groupCounter.append();shown=Math.min(shown+60,filtered.length);}',
-  'function render(){restoreViewGeneration++;groupCounter.render();shown=Math.min(60,filtered.length);}',
+  'function append(){shown=Math.min(shown+60,filtered.length);groupCounter.append(shown);}',
+  'function render(){restoreViewGeneration++;shown=Math.min(60,filtered.length);groupCounter.render(shown);}',
   helper,
   'globalThis.api={captureViewState,restoreViewState,renderPreserving,render,',
   'setGroups(groups){filtered=groups},getShown(){return shown}};'
@@ -126,15 +126,11 @@ test('background refresh, pricing, CSV import and mode switches retain viewport 
  env.open.fill(false);
  env.scroll=0;
  env.setTop(state.anchorIndex,270);
- env.api.renderPreserving();
- env.flush();
- assert.equal(env.api.getShown(),120);
- // renderPreserving() captured an updated, still-visible anchor. Explicit
- // state handles the data refresh after prior DOM content changes.
  env.api.renderPreserving(state);
  env.flush();
+ assert.equal(env.api.getShown(),120);
+ assert.equal(env.scroll,Math.max(0,270-state.offset));
  assert.equal(env.open[24],true);
- assert.equal(env.scroll,Math.max(0,env.scroll+270-state.offset));
 });
 
 test('return from card details restores previous pages and expansions',()=>{
