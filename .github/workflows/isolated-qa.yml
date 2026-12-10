@@ -41,6 +41,11 @@ jobs:
               lease_until=clock_timestamp()+interval '30 minutes'
           FROM sample WHERE id=1;
           SQL
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=' | base64 -d > "$RUNNER_TEMP/qa-card.png"
+          curl --silent --show-error --fail-with-body --retry 4 \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "apikey: $SERVICE_ROLE_KEY" \
+            -H 'Content-Type: image/png' --data-binary @"$RUNNER_TEMP/qa-card.png" \
+            "$API_URL/storage/v1/object/mtg-art-cache/tst/1/normal.jpg"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

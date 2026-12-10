@@ -47,13 +47,13 @@ BEGIN
   IF affected<>0 THEN RAISE EXCEPTION 'Guest deleted a storage object'; END IF;
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
-END $;
-DO $ BEGIN
+END $$;
+DO $$ BEGIN
  IF NOT EXISTS (SELECT FROM public.collection_private WHERE id=1 AND jsonb_array_length(payload->'cards')=1)
     OR NOT EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg') THEN
   RAISE EXCEPTION 'Private collection or Storage fixture is missing';
  END IF;
-END $;
+END $$;
 
 SET LOCAL ROLE anon;
 SELECT pg_temp.check_guest_permissions();
@@ -112,12 +112,12 @@ BEGIN
  END IF;
 END $$;
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/existing.jpg'
                 AND metadata IS DISTINCT FROM '{"qa":true}'::jsonb)
     OR EXISTS (SELECT FROM storage.objects WHERE bucket_id='mtg-art-cache' AND name='qa-roles/guest.jpg') THEN
   RAISE EXCEPTION 'Storage fixtures changed after denied writes';
  END IF;
-END $;
+END $$;
 SELECT 'QA-004/005/006 SQL checks passed' AS result;
 ROLLBACK;

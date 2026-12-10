@@ -102,10 +102,10 @@ function set(img,c,version="normal",back=false){
   img.src=unavailable;
  }
  async function run(){
-  let state=artAttempts.get(backup);
+  let state=artAttempts.get(primary);
   if(!state){
    state={attempts:0,retryAt:0,permanent:false};
-   artAttempts.set(backup,state);
+   artAttempts.set(primary,state);
   }
   if(state.permanent)return stop(false);
   if(state.attempts>=MAX_ART_ATTEMPTS||(state.attempts>0&&pageRetries>=MAX_PAGE_RETRIES))return stop(true);
@@ -118,7 +118,7 @@ function set(img,c,version="normal",back=false){
   state.attempts++;
   function refund(){
    // Successful bytes discarded by a render don't use up the artwork's retry limit.
-   if(--state.attempts===0&&!state.permanent&&artAttempts.get(backup)===state)artAttempts.delete(backup);
+   if(--state.attempts===0&&!state.permanent&&artAttempts.get(primary)===state)artAttempts.delete(primary);
   }
   function retry(){
    const delay=1000*2**state.attempts;
@@ -148,7 +148,7 @@ function set(img,c,version="normal",back=false){
    img.onload=()=>{
     if(objectUrls.get(img)!==entry)return;
     release(img);
-    if(artAttempts.get(backup)===state)artAttempts.delete(backup);
+    if(artAttempts.get(primary)===state)artAttempts.delete(primary);
    };
    img.onerror=()=>{
     if(objectUrls.get(img)!==entry)return;
