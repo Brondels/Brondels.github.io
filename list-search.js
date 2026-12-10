@@ -12,7 +12,7 @@ function read(raw){
   line=line.replace(/^[\-*•]\s*/,'');
   line=line.replace(/^(?:(?:\d{1,4})\s*[x×]?\s+|(?:\d{1,4})[x×]\s*)/i,'');
   // Moxfield/Archidekt exports: Card Name (SET) 123 *F*.
-  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?:[a-z]?-?\d+[a-z]?(?:\/\d+)?)\s*(?:\*(?:F|E)\*)?\s*$/i,'');
+  line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?:[\p{L}\p{N}][\p{L}\p{N}★☆†‡-]*(?:\/\d+)?)\s*(?:\*(?:F|E)\*)?\s*$/i,'');
   line=line.replace(/\s+\([a-z0-9]{2,8}\)\s*$/i,'');
   line=line.replace(/\s+\*(?:F|E)\*\s*$/i,'');
   line=line.trim();
