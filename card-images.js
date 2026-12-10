@@ -4,7 +4,7 @@
    can strand visible cards without a URL. Cache is the primary source. */
 (function(){
 "use strict";
-const BASE="https://bykbzpwkebcfjzsslnrl.supabase.co/functions/v1/card-art";
+const BASE="https://riglxruifnlsdspexhct.supabase.co/functions/v1/card-art";
 const current=new WeakMap();
 let sequence=0;
 let lastFallback=0;
