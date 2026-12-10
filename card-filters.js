@@ -38,12 +38,13 @@ function missing(cards,metadata){
    const k=id(c);
    if(seen.has(k)||unavailable.has(k))continue;
    seen.add(k);
-   if(!get(c,metadata))a.push(c);
+   if(!fresh(get(c,metadata)))a.push(c);
  }
  return a;
 }
 // Negative cache avoids repeatedly looking up unresolvable old print identifiers.
 const unavailable=new Set();
+const fresh=m=>hasMeta(m)&&Date.now()-Number(m.fetchedAt||0)<7*86400000;
 let task=null;
 let sharedTask=null;
 let metadataCooldownUntil=0;
@@ -105,10 +106,10 @@ async function ensureShared(cards,metadata,onProgress,onLoaded){
      throw Error('Invalid shared metadata response');
    let added=0;
    for(const [key,value] of Object.entries(payload.metadata)){
-     if(hasMeta(value)&&!hasMeta(cache[key])){cache[key]=value;unavailable.delete(key);added++;}
+     if(hasMeta(value)&&(!hasMeta(cache[key])||Number(value.fetchedAt||0)>Number(cache[key].fetchedAt||0))){cache[key]=value;unavailable.delete(key);added++;}
    }
    if(Array.isArray(payload.unavailable)){
-     for(const key of payload.unavailable)if(typeof key==='string'&&!hasMeta(cache[key]))unavailable.add(key);
+     for(const key of payload.unavailable)if(typeof key==='string'&&!fresh(cache[key]))unavailable.add(key);
    }
    if(added){save();onLoaded&&onLoaded();}
    const remaining=missing(cards,metadata).length;
@@ -133,9 +134,8 @@ async function ensure(cards,metadata,onProgress,onLoaded){
    try{
      await ensureShared(cards,metadata,onProgress,onLoaded);
    }catch(e){
-     console.warn('Shared metadata cache unavailable, using local fallback',e);
-     onProgress&&onProgress('Общий кеш недоступен. Используется резервная загрузка характеристик.');
-     await ensureDirect(cards,metadata,onProgress,onLoaded);
+     console.warn('Shared metadata cache unavailable',e);
+     onProgress&&onProgress('Общий кеш недоступен. Сохранённые характеристики остаются доступны.');
    }
  })().finally(()=>{sharedTask=null;});
  return sharedTask;
