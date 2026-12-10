@@ -148,7 +148,7 @@ dialog{overscroll-behavior:contain}
 .search-modes button[aria-pressed=true]{color:#1b1915;background:#d1b278}
 #listSearchArea[hidden],#search[hidden]{display:none!important}
 #listSearchArea{display:grid;gap:9px}
-#listText{width:100%;min-height:110px;resize:vertical;border-radius:9px;border:1px solid #576477;background:#19222d;padding:11px 13px;color:#eff2f5;line-height:1.55;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+#listText{width:100%;min-height:110px;max-height:min(70dvh,680px);overflow-y:auto;resize:none;border-radius:9px;border:1px solid #576477;background:#19222d;padding:11px 13px;color:#eff2f5;line-height:1.55;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
 #listText:focus{outline:2px solid #b99b62;outline-offset:1px}
 .list-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#b9c9b9;font-size:12px;min-height:20px}
 .list-count{font-weight:750;color:#e4cc9d}
@@ -436,6 +436,12 @@ function renderListFeedback(){
  const summary=document.createElement('span');summary.textContent='Найдено: '+result.found.length+' из '+items.length+' названий';summary.className='list-count';container.append(summary);
  if(result.missing.length){const missing=document.createElement('details');missing.className='missing-list';const title=document.createElement('summary');title.textContent='Нет в коллекции ('+result.missing.length+')';missing.append(title);const list=document.createElement('div');list.textContent=result.missing.map(x=>x.label).join(' · ');missing.append(list);container.append(missing);}
 }
+function resizeListText(){
+ const area=byId('listText');
+ if(byId('listSearchArea').hidden)return;
+ area.style.height='auto';
+ area.style.height=Math.max(110,area.scrollHeight)+'px';
+}
 function setSearchMode(isList){
  app.listMode=isList;
  byId('listSearchArea').hidden=!isList;
@@ -445,10 +451,12 @@ function setSearchMode(isList){
  byId('singleSearch').setAttribute('aria-pressed',String(!isList));
  byId('listSearch').setAttribute('aria-pressed',String(isList));
  render();
+ if(isList)requestAnimationFrame(resizeListText);
 }
 byId('singleSearch').onclick=()=>setSearchMode(false);
 byId('listSearch').onclick=()=>setSearchMode(true);
-byId('listText').addEventListener('input',requestRender);
+byId('listText').addEventListener('input',()=>{resizeListText();requestRender();});
+window.addEventListener('resize',resizeListText);
 
 
 /* A single, cached Scryfall set-directory request when the picker is first opened.
@@ -554,7 +562,7 @@ for(const id of ['sort','set','offer'])byId(id).addEventListener('change',render
 for(const id of ['type','rarity'])byId(id).addEventListener('change',onFilterUpdate);
 MTG_FILTER_META.makeCombos('color',onFilterUpdate);
 MTG_FILTER_META.makeCombos('identity',onFilterUpdate);
-byId('resetfilters').onclick=()=>{byId('search').value='';byId('listText').value='';for(const id of ['set','offer','color','identity','type','rarity'])byId(id).value='all';MTG_FILTER_META.comboReset('color');MTG_FILTER_META.comboReset('identity');byId('sort').value='original';refreshEditionPicker();closeEditionPicker();render();};
+byId('resetfilters').onclick=()=>{byId('search').value='';byId('listText').value='';resizeListText();for(const id of ['set','offer','color','identity','type','rarity'])byId(id).value='all';MTG_FILTER_META.comboReset('color');MTG_FILTER_META.comboReset('identity');byId('sort').value='original';refreshEditionPicker();closeEditionPicker();render();};
 byId('more').onclick=appendCards;
 byId('closeDialog').onclick=closeCard;
 byId('cardDialog').addEventListener('close',()=>{app.opened=null;});
