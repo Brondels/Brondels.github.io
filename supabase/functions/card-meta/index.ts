@@ -37,7 +37,7 @@ async function getPublishedCards(){
 }
 function missingItems(cards,metadata,notFound){
   const now=Date.now();
-  return cards.filter(([id])=>!hasMeta(metadata[id])&&
+  return cards.filter(([id])=>(!hasMeta(metadata[id])||now-Number(metadata[id].fetchedAt||0)>7*86400000)&&
    !(Number.isFinite(Number(notFound[id]))&&now-Number(notFound[id])<RETRY_NOT_FOUND_MS));
 }
 Deno.serve(async req=>{
@@ -57,7 +57,8 @@ Deno.serve(async req=>{
     if(available>now)return response({metadata:row.metadata||{},unavailable:Object.keys(row.not_found||{}),remaining:pending.length,complete:false,retryAfterMs:Math.min(300000,Math.max(1000,available-now)),cooldown:new Date(row.next_fetch_at).getTime()>now+15000},200);
     // Atomic claim: at most one worker refreshes Scryfall at a time across all visitors.
     const nowIso=new Date(now).toISOString();
-    const claim=await db.from("card_metadata_cache").update({lease_until:new Date(now+25000).toISOString()})
+    const lease=new Date(now+25000).toISOString();
+    const claim=await db.from("card_metadata_cache").update({lease_until:lease})
       .eq("id",1).lt("lease_until",nowIso).lt("next_fetch_at",nowIso)
       .select("metadata,not_found").maybeSingle();
     if(claim.error)throw claim.error;
@@ -67,18 +68,26 @@ Deno.serve(async req=>{
     const notFound={...(previous.not_found||{})};
     pending=missingItems(cards,metadata,notFound);
     if(!pending.length){
-      await db.from("card_metadata_cache").update({lease_until:nowIso,next_fetch_at:nowIso}).eq("id",1);
+      await db.from("card_metadata_cache").update({lease_until:nowIso,next_fetch_at:nowIso}).eq("id",1).eq("lease_until",lease);
       return response({metadata,unavailable:Object.keys(notFound),remaining:0,complete:true},200);
     }
     const batch=pending.slice(0,75);
     let nextDelay=GAP_MS,warning="";
     try{
+      const gate=await db.rpc("scryfall_take");
+      if(gate.error||gate.data!==true)throw Error("Global upstream gate busy");
       const upstream=await fetch("https://api.scryfall.com/cards/collection",{
         method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","User-Agent":"BrondelsArchive/1.0 (metadata shared cache)"},
         body:JSON.stringify({identifiers:batch.map(([,c])=>c)}),signal:AbortSignal.timeout(14000)
       });
       if(!upstream.ok){
         nextDelay=upstream.status===429?5*60*1000:30000;
+        if(upstream.status===429){
+          const raw=upstream.headers.get("retry-after");
+          const seconds=Math.max(60,Math.min(86400,raw?(Number(raw)||Math.ceil((Date.parse(raw)-Date.now())/1000)||300):300));
+          nextDelay=seconds*1000;
+          await db.rpc("scryfall_cooldown",{seconds});
+        }
         warning=upstream.status===429?"Scryfall rate limited":"Scryfall temporarily unavailable";
       }else{
         const result=await upstream.json();
@@ -86,18 +95,19 @@ Deno.serve(async req=>{
         const requested=new Set(batch.map(([id])=>id));
         for(const c of result.data){
           const k=String(c.set||"").toLowerCase()+"/"+String(c.collector_number||"").toLowerCase();
-          if(requested.has(k)){const m=normalize(c);if(hasMeta(m))metadata[k]=m;}
+          if(requested.has(k)){const m=normalize(c);if(hasMeta(m))metadata[k]={...m,fetchedAt:Date.now()};}
         }
         // Unresolvable printings are checked again in seven days, not on every visit.
-        for(const [k] of batch){if(!hasMeta(metadata[k]))notFound[k]=Date.now();else delete notFound[k];}
+        for(const [k] of batch){if(!hasMeta(metadata[k])||Date.now()-Number(metadata[k].fetchedAt||0)>7*86400000)notFound[k]=Date.now();else delete notFound[k];}
       }
     }catch(e){nextDelay=30000;warning="Scryfall temporarily unavailable";console.warn("Metadata lookup failed",e instanceof Error?e.message:String(e));}
     const end=Date.now();
     const saved=await db.from("card_metadata_cache").update({
       metadata,not_found:notFound,updated_at:new Date(end).toISOString(),
       lease_until:new Date(end+nextDelay).toISOString(),next_fetch_at:new Date(end+nextDelay).toISOString()
-    }).eq("id",1);
+    }).eq("id",1).eq("lease_until",lease).gt("lease_until",new Date().toISOString()).select("id").maybeSingle();
     if(saved.error)throw saved.error;
+    if(!saved.data)return response({error:"Lease expired; retry"},503);
     const remaining=missingItems(cards,metadata,notFound).length;
     return response({metadata,unavailable:Object.keys(notFound),remaining,complete:remaining===0,retryAfterMs:nextDelay,cooldown:nextDelay>15000,warning},200);
   }catch(e){
