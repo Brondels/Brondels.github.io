@@ -27,14 +27,15 @@ function keysFor(card){
  return [full,first];
 }
 function results(items,cards){
- const inventory=new Map();
+ const inventory=new Map(), totals=new Map();
+ for(const c of cards)totals.set(c.n,(totals.get(c.n)||0)+Number(c.q||0));
  for(const c of cards){
   for(const key of keysFor(c)){
    let m=inventory.get(key);
    if(!m){m={names:new Set(),qty:0};inventory.set(key,m);}
    if(!m.names.has(c.n)){
     m.names.add(c.n);
-    m.qty+=(cards.filter(v=>v.n===c.n).reduce((sum,v)=>sum+Number(v.q||0),0));
+    m.qty+=totals.get(c.n);
    }
   }
  }
@@ -42,9 +43,11 @@ function results(items,cards){
  for(const item of items){const m=inventory.get(item.key);(m?found:missing).push(m?{...item,qty:m.qty}:item);}
  return {found,missing};
 }
+const querySets=new WeakMap();
 function matches(c,items){
  if(!items.length)return true;
- const set=new Set(items.map(v=>v.key));
+ let set=querySets.get(items);
+ if(!set){set=new Set(items.map(v=>v.key));querySets.set(items,set);}
  return keysFor(c).some(k=>set.has(k));
 }
 window.MTG_LIST_SEARCH={normalise,read,results,matches};
