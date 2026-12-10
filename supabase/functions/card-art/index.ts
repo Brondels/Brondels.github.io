@@ -54,8 +54,8 @@ async function paceUpstream(){
 
 let inventory: Map<string, string> | null = null;
 let inventoryExpires = 0;
-async function lookupCards() {
-  if (inventory && Date.now() < inventoryExpires) return inventory;
+async function lookupCards(force=false) {
+  if (!force && inventory && Date.now() < inventoryExpires) return inventory;
   const {data, error} = await client.from("collection_public").select("payload").eq("id",1).single();
   if (error || !Array.isArray(data?.payload?.cards)) throw new Error("Cannot verify public inventory");
   const next = new Map<string,string>();
@@ -71,6 +71,7 @@ async function lookupCards() {
 function imageResponse(data: Uint8Array | ArrayBuffer, contentType: string) {
   return new Response(data, { status:200, headers: { ...cors, "Content-Type":contentType, "Cache-Control":"public,max-age=2592000,immutable" } });
 }
+class RateLimit extends Error { constructor(public seconds:number){super("Upstream rate limited");} }
 Deno.serve(async (req:Request) => {
   if (req.method === "OPTIONS") return new Response(null,{status:204,headers:cors});
   if (req.method !== "GET" && req.method !== "HEAD") return safe("Method not allowed",405);
@@ -84,22 +85,35 @@ Deno.serve(async (req:Request) => {
   if (!PROJECT_URL || !SECRET) return safe("Cache unavailable",503);
   try {
     const allowed = await lookupCards();
-    const cardName = allowed.get(set + "/" + number);
+    const cardName = allowed.get(set + "/" + number) ?? (await lookupCards(true)).get(set + "/" + number);
     if (cardName === undefined) return safe("Card is not in published collection",404);
     const key = set + "/" + encodeURIComponent(number) + "/" + version + (back ? "-back" : "") + ".jpg";
     const store = client.storage.from(BUCKET);
-    const { data:cached,error:cacheError } = await store.download(key);
-    if (!cacheError && cached) {
-      const buf = await cached.arrayBuffer();
-      return imageResponse(buf, cached.type && cached.type.startsWith("image/") ? cached.type : "image/jpeg");
+    const publicUrl=store.getPublicUrl(key).data.publicUrl;
+    const cached=await fetch(publicUrl,{method:"HEAD",signal:AbortSignal.timeout(8000)});
+    if(cached.ok)return new Response(null,{status:302,headers:{...cors,Location:publicUrl,"Cache-Control":"public,max-age=3600"}});
+    if(cached.status!==404 && cached.status!==400)return safe("Storage temporarily unavailable",503);
+    if(cached.status===400){
+      const check=await fetch(publicUrl,{signal:AbortSignal.timeout(8000)});
+      const detail=await check.json().catch(()=>null);
+      if(String(detail?.statusCode)!=="404")return safe("Storage temporarily unavailable",503);
     }
+
     // One uncached image creates only one upstream request per worker.
     let task=singleFlight.get(key);
     if(!task){
       task=(async()=>{
         await paceUpstream();
+        const gate=await client.rpc("scryfall_take");
+        if(gate.error||gate.data!==true)throw new RateLimit(2);
         const cardUrl="https://api.scryfall.com/cards/"+encodeURIComponent(set)+"/"+encodeURIComponent(number)+"?format=image&version="+version+(back?"&face=back":"");
         const response=await fetch(cardUrl,{redirect:"follow",signal:AbortSignal.timeout(14000),headers:{"Accept":"image/avif,image/webp,image/jpeg,image/png,*/*","User-Agent":"BrondelsArchive/1.0 (MTG collection)"}});
+        if(response.status===429){
+          const raw=response.headers.get("retry-after");
+          const seconds=Math.max(60,Math.min(86400,raw?(Number(raw)||Math.ceil((Date.parse(raw)-Date.now())/1000)||300):300));
+          await client.rpc("scryfall_cooldown",{seconds});
+          throw new RateLimit(seconds);
+        }
         if(!response.ok)throw new Error("Upstream image unavailable ("+response.status+")");
         const contentType=(response.headers.get("content-type")||"").split(";")[0].trim();
         if(!["image/jpeg","image/webp","image/png"].includes(contentType))throw new Error("Unexpected upstream content");
@@ -122,6 +136,7 @@ Deno.serve(async (req:Request) => {
       if(singleFlight.get(key)===task)singleFlight.delete(key);
     }
   } catch(e) {
+    if(e instanceof RateLimit)return new Response("Try again later",{status:429,headers:{...cors,"Cache-Control":"no-store","Retry-After":String(e.seconds)}});
     console.error("Artwork cache error", e instanceof Error ? e.message : String(e));
     return safe("Image temporarily unavailable",503);
   }
