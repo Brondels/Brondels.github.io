@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "card-art",
+    "version": 6,
+    "verify_jwt": false,
+    "status": "ACTIVE"
+  },
+  {
+    "slug": "card-meta",
+    "version": 4,
+    "verify_jwt": false,
+    "status": "ACTIVE"
+  }
+]
