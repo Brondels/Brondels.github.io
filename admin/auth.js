@@ -83,7 +83,9 @@ $('publish').onclick=async()=>{
  const oldInert=app.inert;
  button.disabled=true;app.inert=true;
  try{
-  const payload=JSON.stringify(snapshot());
+  const candidate=snapshot();
+  if(!validCollection(candidate))throw Error('Проверь данные коллекции перед публикацией');
+  const payload=JSON.stringify(candidate);
   const {error}=await cloud.rpc('publish_collection',{p:JSON.parse(payload),expected:revision});
   if(error)throw error;
   revision++;

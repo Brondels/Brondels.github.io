@@ -1,34 +1,28 @@
-name: Controlled 70-visitor site load test
-
-on:
-  push:
-    paths:
-      - '.github/workflows/stress-test-70.yml'
-  workflow_dispatch:
-
+name: Staging browser load test
+on: workflow_dispatch
 permissions:
   contents: read
-
-concurrency:
-  group: load-test-70
-  cancel-in-progress: false
-
+concurrency: staging-catalog-load
 jobs:
   simulate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: staging
+    env:
+      TEST_BASE_URL: ${{ vars.TEST_BASE_URL }}
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_CONFIRM_STAGING: '1'
+      TEST_USERS: '70'
     steps:
-      - name: Checkout site source
-        uses: actions/checkout@v4
-      - name: Run bounded HTTP simulation
-        run: |
-          node --check tests/load-test-70.cjs
-          node tests/load-test-70.cjs
-      - name: Upload stress test results
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: brondels-stress-test-70
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/load-catalog-browser.cjs > stress-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-browser-results
           path: stress-results.json
-          if-no-files-found: warn
-          retention-days: 7

@@ -10,7 +10,7 @@ function read(raw){
   if(!line||/^#(?!\d)/.test(line)||/^(sideboard|commander|companions?|maybeboard|mainboard)\s*:?\s*$/i.test(line))continue;
   line=line.replace(/^(?:SB|MB|CMD)\s*:\s*/i,'');
   line=line.replace(/^[\-*•]\s*/,'');
-  line=line.replace(/^(?:(?:\d{1,4})\s*[x×]?\s+|(?:\d{1,4})[x×]\s*)/i,'');
+  if(!/^1996 World Champion(?:\s*\(|\s*\*|$)/i.test(line))line=line.replace(/^(?:(?:\d{1,4})\s*[x×]?\s+|(?:\d{1,4})[x×]\s*)/i,'');
   // Strip finish before matching both printing suffixes used in deck exports.
   line=line.replace(/\s+\*(?:F|E)\*\s*$/i,'');
   line=line.replace(/\s+\([a-z0-9]{2,8}\)\s+(?=[\p{L}\d★☆†‡-]*\d)[\p{L}\d][\p{L}\d★☆†‡-]*(?:\/\d+)?\s*$/iu,'');
@@ -23,8 +23,8 @@ function read(raw){
  return names;
 }
 function keysFor(card){
- const full=normalise(card.n),first=full.split(' // ')[0];
- return [full,first];
+ const full=normalise(card.n);
+ return new Set([full,...full.split(' // ')]);
 }
 function results(items,cards){
  const inventory=new Map(), totals=new Map();
@@ -48,7 +48,7 @@ function matches(c,items){
  if(!items.length)return true;
  let set=querySets.get(items);
  if(!set){set=new Set(items.map(v=>v.key));querySets.set(items,set);}
- return keysFor(c).some(k=>set.has(k));
+ return Array.from(keysFor(c)).some(k=>set.has(k));
 }
 window.MTG_LIST_SEARCH={normalise,read,results,matches};
 })();

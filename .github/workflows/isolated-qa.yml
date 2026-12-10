@@ -1,0 +1,104 @@
+name: Isolated Supabase regression
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.75.0
+      - name: Start artwork fixture and disposable Supabase
+        run: |
+          upstream="$RUNNER_TEMP/qa-upstream"
+          mkdir -p "$upstream/cards/tst"
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AMWdXv8GqwLADBnajgAAAABJRU5ErkJggg==' | base64 -d > "$upstream/cards/tst/1"
+          python3 - "$upstream" > "$RUNNER_TEMP/qa-upstream.log" 2>&1 <<'PY' &
+          import functools
+          import sys
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+          class ArtworkFixture(SimpleHTTPRequestHandler):
+              extensions_map = {'': 'image/png'}
+
+          handler = functools.partial(ArtworkFixture, directory=sys.argv[1])
+          ThreadingHTTPServer(('0.0.0.0', 18081), handler).serve_forever()
+          PY
+          curl --silent --show-error --fail --retry 5 --retry-connrefused -o /dev/null http://127.0.0.1:18081/cards/tst/1
+          upstream_host=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          mkdir -p "$RUNNER_TEMP/qa-stack"
+          cd "$RUNNER_TEMP/qa-stack"
+          supabase init
+          mkdir -p supabase/migrations supabase/functions
+          cp "$GITHUB_WORKSPACE"/supabase/migrations/*.sql supabase/migrations/
+          cp -R "$GITHUB_WORKSPACE"/supabase/functions/{card-meta,card-art} supabase/functions/
+          sed -i "s#https://api.scryfall.com#http://$upstream_host:18081#g" supabase/functions/card-art/index.ts
+          printf '\n[functions.card-meta]\nverify_jwt = false\n\n[functions.card-art]\nverify_jwt = false\n' >> supabase/config.toml
+          supabase start -x studio,logflare,vector,imgproxy,realtime,inbucket,supavisor,postgres-meta
+          supabase status -o env > "$RUNNER_TEMP/qa-stack.env"
+      - name: SQL permissions, validation and concurrent publications
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          export TEST_DATABASE_URL="$DB_URL"
+          for test in supabase/tests/*.sql; do psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$test"; done
+          python3 tests/publication-race.py
+          psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          WITH sample AS (
+            SELECT '{"colors":[],"identity":[],"mv":1,"rarity":"uncommon","type":"Artifact"}'::jsonb AS meta,
+                   floor(extract(epoch from clock_timestamp())*1000)::bigint AS now_ms
+          )
+          UPDATE public.card_metadata_cache
+          SET metadata=jsonb_build_object(
+                'cmm/396',meta||jsonb_build_object('fetchedAt',now_ms-1000),
+                'tst/1',meta||jsonb_build_object('fetchedAt',now_ms+86400000)),
+              not_found=jsonb_build_object('tst/1',now_ms+86400000),
+              lease_until=clock_timestamp()+interval '30 minutes'
+          FROM sample WHERE id=1;
+          SQL
+          curl --silent --show-error --fail-with-body --retry 4 \
+            -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "apikey: $SERVICE_ROLE_KEY" \
+            -H 'Content-Type: image/png' --data-binary @"$RUNNER_TEMP/qa-upstream/cards/tst/1" \
+            "$API_URL/storage/v1/object/mtg-art-cache/tst/1/normal.jpg"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.51.1 && npx playwright install --with-deps chromium
+      - name: Configure isolated frontend
+        id: stage_frontend
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          export QA_LOCAL_API="$API_URL" QA_LOCAL_KEY="$ANON_KEY"
+          node - <<'JS'
+          const fs=require('node:fs');
+          const origin='https://bykbzpwkebcfjzsslnrl.supabase.co';
+          for(const file of ['index.html','card-images.js']){
+           const source=fs.readFileSync(file,'utf8').replaceAll(origin,process.env.QA_LOCAL_API);
+           fs.writeFileSync(file,source.replace('https://*.supabase.co',process.env.QA_LOCAL_API));
+          }
+          fs.writeFileSync('config.js','window.MTG_CONFIG='+JSON.stringify({url:process.env.QA_LOCAL_API,key:process.env.QA_LOCAL_KEY}));
+          JS
+      - name: Browser against isolated database
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          QA_LOCAL_API="$API_URL" npx playwright test tests/isolated-catalog.spec.js
+      - name: Run 70 isolated browser sessions
+        if: ${{ !cancelled() && steps.stage_frontend.outcome == 'success' }}
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/qa-stack.env"
+          python3 -m http.server 8000 --bind 127.0.0.1 > "$RUNNER_TEMP/qa-site.log" 2>&1 &
+          qa_server_pid=$!
+          trap 'kill "$qa_server_pid" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 5 --retry-connrefused -o /dev/null http://127.0.0.1:8000/
+          TEST_BASE_URL=http://127.0.0.1:8000 TEST_SUPABASE_URL="$API_URL" \
+            TEST_CONFIRM_STAGING=1 TEST_CARD_NAME="Race winner" TEST_USERS=70 \
+            node tests/load-catalog-browser.cjs | tee "$RUNNER_TEMP/browser-load.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-browser-load
+          path: ${{ runner.temp }}/browser-load.json
+          if-no-files-found: ignore

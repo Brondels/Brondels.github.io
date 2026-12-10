@@ -63,10 +63,10 @@ async function visit(browser, index) {
 async function main() {
  const browser = await chromium.launch();
  try {
-  const results = await Promise.all(Array.from({ length: users }, (_, i) => visit(browser, i)));
+  const results = await Promise.all(Array.from({ length: users }, (_, i) => visit(browser, i).catch(error => ({ user: i + 1, error: error.message, backendStatuses: {} }))));
   const durations = results.flatMap(result => result.error ? [] : [result.durationMs]).sort((a, b) => a - b);
   const p95Ms = durations.length ? durations[Math.ceil(durations.length * 0.95) - 1] : null;
-  console.log(JSON.stringify({ users, passed: durations.length, p95Ms, results }, null, 2));
+  console.log(JSON.stringify({ users, passed: durations.length, failed: users - durations.length, successRate: durations.length / users, successfulSessionP95Ms: p95Ms, results }, null, 2));
   if (durations.length !== users) process.exitCode = 1;
  } finally {
   await browser.close();

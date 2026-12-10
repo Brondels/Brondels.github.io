@@ -5,7 +5,22 @@ const STORE='mtg-metadata-cache-v4';
 let cache={};
 try{const raw=JSON.parse(localStorage.getItem(STORE)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))cache=raw;}catch(e){}
 const id=c=>String(c.s||'').toLowerCase()+'/'+String(c.c||'').toLowerCase();
-const hasMeta=m=>m&&Array.isArray(m.colors)&&Array.isArray(m.identity)&&typeof m.type==='string'&&typeof m.rarity==='string'&&typeof m.mv==='number';
+const validColors = colors => Array.isArray(colors) && colors.length <= 5 && new Set(colors).size === colors.length && colors.every(color => ['W','U','B','R','G'].includes(color));
+const MAX_MANA_VALUE=1000000; // Gleemax, Unhinged.
+const MAX_AGE=7*86400000;
+const validTimestamp=(value,now)=>Number.isSafeInteger(value)&&value>=0&&value<=now;
+const usableTimestamp=(m,now)=>m&&(m.fetchedAt===undefined||validTimestamp(m.fetchedAt,now));
+const hasMeta=(m,now=Date.now())=>usableTimestamp(m,now)&&validColors(m.colors)&&validColors(m.identity)&&typeof m.type==='string'&&m.type.trim().length>0&&['common','uncommon','rare','mythic','special','bonus'].includes(m.rarity)&&Number.isFinite(m.mv)&&m.mv>=0&&m.mv<=MAX_MANA_VALUE;
+const shouldReplace=(candidate,current,now)=>hasMeta(candidate,now)&&
+ (!hasMeta(current,now)||(candidate.fetchedAt??0)>(current.fetchedAt??0));
+function snapshotMeta(c,metadata,now){
+ const exact=metadata?.[[c.n,c.s,c.c,c.f].join('|')];
+ const shared=metadata?.[id(c)];
+ if(shouldReplace(shared,exact,now))return shared;
+ if(hasMeta(exact,now))return exact;
+ if(usableTimestamp(exact,now))return exact;
+ return usableTimestamp(shared,now)?shared:null;
+}
 const normalise=d=>{
  const faces=Array.isArray(d.card_faces)?d.card_faces:[];
  const faceColors=[...new Set(faces.flatMap(f=>Array.isArray(f.colors)?f.colors:[]))];
@@ -16,35 +31,32 @@ const normalise=d=>{
 function seed(cards,metadata){
  if(!metadata||typeof metadata!=='object')return;
  let changed=false;
+ const now=Date.now();
  for(const c of cards){
-   const k=id(c), old=metadata[[c.n,c.s,c.c,c.f].join('|')]||metadata[k];
-   if(hasMeta(old)&&(!hasMeta(cache[k])||Number(old.fetchedAt||0)>Number(cache[k].fetchedAt||0))){cache[k]=old;changed=true;}
+   const k=id(c), candidate=snapshotMeta(c,metadata,now);
+   if(shouldReplace(candidate,cache[k],now)){cache[k]=candidate;changed=true;}
  }
  if(changed)save();
 }
 function save(){try{localStorage.setItem(STORE,JSON.stringify(cache));}catch(e){}}
-function get(c,metadata){
- const k=id(c), local=cache[k];
- if(metadata){
-   const old=metadata[[c.n,c.s,c.c,c.f].join('|')]||metadata[k];
-   if(hasMeta(old)&&(!hasMeta(local)||Number(old.fetchedAt||0)>Number(local.fetchedAt||0)))return old;
- }
- if(hasMeta(local))return local;
- return metadata?.[[c.n,c.s,c.c,c.f].join('|')]||metadata?.[k]||null;
+function get(c,metadata,now=Date.now()){
+ const local=cache[id(c)];
+ const candidate=snapshotMeta(c,metadata,now);
+ return hasMeta(local,now)&&!shouldReplace(candidate,local,now)?local:candidate;
 }
 function missing(cards,metadata){
- const seen=new Set(),a=[];
+ const seen=new Set(),a=[],now=Date.now();
  for(const c of cards){
    const k=id(c);
-   if(seen.has(k)||(unavailable.get(k)||0)>Date.now())continue;
+   if(seen.has(k))continue;
    seen.add(k);
-   if(!fresh(get(c,metadata)))a.push(c);
+   if(!fresh(get(c,metadata,now),now))a.push(c);
  }
  return a;
 }
 // Negative cache avoids repeatedly looking up unresolvable old print identifiers.
 const unavailable=new Map();
-const fresh=m=>hasMeta(m)&&Date.now()-Number(m.fetchedAt||0)<7*86400000;
+const fresh=(m,now=Date.now())=>hasMeta(m,now)&&m.fetchedAt>0&&now-m.fetchedAt<MAX_AGE;
 let sharedTask=null;
 /* One server-side metadata cache for all visitors. Only the server talks to Scryfall
    while this endpoint is available; localStorage remains an offline fast path. */
@@ -52,7 +64,12 @@ async function ensureShared(cards,metadata,onProgress,onLoaded){
  const cfg=window.MTG_CONFIG;
  if(!cfg?.url)throw Error('Shared metadata endpoint is not configured');
  for(let attempt=0;attempt<70;attempt++){
-   if(!missing(cards,metadata).length){
+   const needed=missing(cards,metadata);
+   if(needed.length && needed.every(c=>(unavailable.get(id(c))||0)>Date.now())){
+     onProgress?.('Характеристики части изданий временно недоступны');
+     return;
+   }
+   if(!needed.length){
      onProgress&&onProgress('Характеристики карт загружены из кеша');
      return;
    }
@@ -64,23 +81,23 @@ async function ensureShared(cards,metadata,onProgress,onLoaded){
    if(!payload||!payload.metadata||typeof payload.metadata!=='object'||Array.isArray(payload.metadata))
      throw Error('Invalid shared metadata response');
    let added=0;
+   const now=Date.now();
    for(const [key,value] of Object.entries(payload.metadata)){
-     if(hasMeta(value)&&(!hasMeta(cache[key])||Number(value.fetchedAt||0)>Number(cache[key].fetchedAt||0))){cache[key]=value;unavailable.delete(key);added++;}
+     if(shouldReplace(value,cache[key],now)){cache[key]=value;unavailable.delete(key);added++;}
    }
    if(Array.isArray(payload.unavailable)){
      for(const key of payload.unavailable)if(typeof key==='string'&&!fresh(cache[key]))unavailable.set(key,Date.now()+5*60*1000);
    }
    if(added){save();onLoaded&&onLoaded();}
    const remaining=missing(cards,metadata).length;
-   if(!remaining||payload.complete||payload.remaining===0){
+   if(!remaining||(!payload.cooldown&&(payload.complete||payload.remaining===0))){
      onProgress&&onProgress(remaining?'Характеристики загружены, кроме недоступных изданий ('+remaining+')':'Характеристики карт загружены из общего кеша');
      return;
    }
    if(payload.cooldown){
      onProgress&&onProgress('Общий кеш временно ожидает Scryfall. Уже загруженные характеристики доступны.');
-     return;
    }
-   onProgress&&onProgress('Общий кеш характеристик: '+(cards.length-remaining)+' / '+cards.length);
+   if(!payload.cooldown)onProgress&&onProgress('Общий кеш характеристик: '+(cards.length-remaining)+' / '+cards.length);
    const delay=Math.max(1500,Math.min(300000,Number(payload.retryAfterMs)||1800))+Math.random()*1000;
    await new Promise(resolve=>setTimeout(resolve,delay));
  }
@@ -160,7 +177,7 @@ function matching(c,m,opts){
  const {color='all',identity='all',type='all',rarity='all',mv='all',colorCombo=null,identityCombo=null}=opts;
  if([color,identity,type,rarity,mv].every(v=>v==='all'))return true;
  if(!m)return false;
- const colorTest=(arr,v,combo)=>v==='all'||(Array.isArray(arr)&&(v==='C'?arr.length===0:v==='M'?multiColorMatch(arr,combo):arr.includes(v)));
+ const colorTest=(arr,v,combo)=>v==='all'||(validColors(arr)&&(v==='C'?arr.length===0:v==='M'?multiColorMatch(arr,combo):arr.includes(v)));
  if(!colorTest(m.colors,color,colorCombo)||!colorTest(m.identity,identity,identityCombo))return false;
  if(type!=='all'&&(typeof m.type!=='string'||!m.type.toLowerCase().includes(type.toLowerCase())))return false;
  if(rarity!=='all'&&m.rarity!==rarity)return false;
@@ -187,5 +204,5 @@ function addComboStyles(){
  document.head.append(style);
 }
 addComboStyles();
-window.MTG_FILTER_META={id,normalise,get,seed,missing,ensure,matching,makeCombos,comboValue,comboReset};
+window.MTG_FILTER_META={id,hasMeta:m=>hasMeta(m),normalise,get,seed,missing,ensure,matching,makeCombos,comboValue,comboReset};
 })();
